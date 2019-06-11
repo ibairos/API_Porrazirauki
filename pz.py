@@ -1,0 +1,754 @@
+from flask import Flask, request
+from flask_restful import Api, Resource, reqparse
+import pymysql
+from hashlib import sha256
+import json
+
+######################
+#                    #
+#   INITIALIZATION   #
+#                    #
+######################
+
+# App initialization
+app = Flask(__name__)
+api = Api(app)
+
+# Request parser
+parser = reqparse.RequestParser()
+parser.add_argument('x-auth-token', location='headers')
+
+# Database connection
+connection = pymysql.connect(host='localhost',
+                             user='pi',
+                             password='***REMOVED***',
+                             db='porrazirauki',
+                             charset='utf8mb4',
+                             cursorclass=pymysql.cursors.DictCursor)
+
+#################
+#               #
+#   FUNCTIONS   #
+#               #
+#################
+
+
+def competition_started(competition):
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM competitions WHERE code=%s AND (state='started' OR state='finished')"
+        cursor.execute(sql, (competition,))
+        result = cursor.fetchone()
+        if result is not None:
+            return True
+        return False
+
+
+def user_in_league(token, league):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM memberships WHERE " \
+              "user_id IN (SELECT id FROM users WHERE token=%s) AND league_id IN (SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (token, league))
+        result = cursor.fetchone()
+        if result is not None:
+            return True
+        return False
+
+
+def admin_user(token):
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM users WHERE token=%s AND id=2"
+        cursor.execute(sql, (token,))
+        result = cursor.fetchone()
+        if result is not None:
+            return True
+        return False
+
+
+def check_uid_token(uid, auth_token):
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM users WHERE uid=%s AND token=%s"
+        cursor.execute(sql, (uid, auth_token))
+        result = cursor.fetchone()
+        if result is not None:
+            return True
+        return False
+
+
+def valid_token(token):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM users WHERE token=%s"
+        cursor.execute(sql, (token,))
+        result = cursor.fetchone()
+        if result is not None:
+            return True
+        return False
+
+
+def save_token(uid, new_token):
+    with connection.cursor() as cursor:
+        sql = "UPDATE users SET token=%s WHERE uid=%s"
+        cursor.execute(sql, (new_token, uid))
+        connection.commit()
+
+
+def save_user(obj):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM users WHERE uid=%s"
+        cursor.execute(sql, (obj['uid']))
+        result = cursor.fetchone()
+        if result is not None:
+            return False
+        sql = "INSERT INTO users (name, email, method, photo_url, uid, token, sign_up_date, sign_in_date) " \
+              "VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP , CURRENT_TIMESTAMP )"
+        cursor.execute(sql, (obj['name'], obj['email'], obj['method'], obj['photo_url'],
+                             obj['uid'], obj['token']))
+        connection.commit()
+        return True
+
+
+def log_user(token):
+    with connection.cursor() as cursor:
+        sql = "UPDATE users SET sign_in_date=CURRENT_TIMESTAMP WHERE token=%s"
+        cursor.execute(sql, (token,))
+        sql = "UPDATE leagues SET last_sign_in_date=CURRENT_TIMESTAMP WHERE id IN (SELECT league_id FROM memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s))"
+        cursor.execute(sql, (token,))
+        connection.commit()
+        sql = "SELECT * FROM users WHERE token=%s"
+        cursor.execute(sql, (token,))
+        return cursor.fetchone()
+
+
+def log_out(auth_token):
+    with connection.cursor() as cursor:
+        sql = "UPDATE users SET token=%s WHERE token=%s"
+        cursor.execute(sql, (sha256(auth_token).hexdigest(), auth_token))
+        connection.commit()
+
+
+def get_competitions():
+    with connection.cursor() as cursor:
+        sql = "SELECT name, year, state, code FROM competitions"
+        cursor.execute(sql)
+        result = cursor.fetchall()
+        return result
+
+
+def create_competition(parameters):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM competitions WHERE code=%s"
+        cursor.execute(sql, (parameters['code'],))
+        result = cursor.fetchone()
+        if result is not None:
+            return False
+        sql = "INSERT INTO competitions (name, year, state, code) VALUES (%s, %s, %s, %s)"
+        cursor.execute(sql, (parameters['name'], parameters['year'], parameters['state'], parameters['code']))
+        connection.commit()
+        return True
+
+
+def modify_competition(parameters):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM competitions WHERE code=%s"
+        cursor.execute(sql, (parameters['code'],))
+        result = cursor.fetchone()
+        if result is None:
+            return False
+        sql = "UPDATE competitions SET state=%s WHERE code=%s"
+        cursor.execute(sql, (parameters['state'], parameters['code']))
+        connection.commit()
+        return True
+
+
+def get_memberships(token):
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM leagues WHERE id IN (" \
+              "SELECT league_id FROM memberships WHERE user_id IN (" \
+              "SELECT id FROM users WHERE token=%s))"
+        cursor.execute(sql, (token,))
+        result = cursor.fetchall()
+        return result
+
+
+def create_membership(token, league):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM memberships " \
+              "WHERE user_id " \
+              "IN (SELECT id FROM users WHERE token=%s) AND league_id IN (SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (token, league))
+        result = cursor.fetchone()
+        if result is not None:
+            return False
+        sql = "SELECT id FROM leagues WHERE name=%s"
+        cursor.execute(sql, (league, ))
+        league_id = cursor.fetchone()
+        if league_id is None:
+            return False
+        sql = "INSERT INTO memberships (user_id, league_id) " \
+              "VALUES ((SELECT id FROM users WHERE token=%s), )"
+        cursor.execute(sql, (token, league_id))
+        connection.commit()
+        return True
+
+
+def delete_membership(token, league):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM memberships " \
+              "WHERE user_id " \
+              "IN (SELECT id FROM users WHERE token=%s) AND league_id IN (SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (token, league))
+        result = cursor.fetchone()
+        if result is None:
+            return False
+        sql = "DELETE FROM memberships " \
+              "WHERE user_id=(SELECT id FROM users WHERE token=%s) AND league_id=(SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (token, league))
+        connection.commit()
+        return True
+
+
+def get_leagues():
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM leagues"
+        cursor.execute(sql)
+        result = cursor.fetchall()
+        return result
+
+
+def create_league(token, name):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM leagues WHERE name=%s"
+        cursor.execute(sql, (name,))
+        result = cursor.fetchone()
+        if result is not None:
+            return False
+        sql = "INSERT INTO leagues (name, creation_date, last_sign_in_date) " \
+              "VALUES (%s, CURRENT_TIMESTAMP , CURRENT_TIMESTAMP)"
+        cursor.execute(sql, (name,))
+        sql = "INSERT INTO memberships (user_id, league_id) " \
+              "VALUES ((SELECT id FROM users WHERE token=%s), (SELECT id FROM leagues WHERE name=%s))"
+        cursor.execute(sql, (token, name))
+        connection.commit()
+        return True
+
+
+def delete_league(name):
+    with connection.cursor() as cursor:
+        sql = "SELECT id FROM leagues WHERE name=%s"
+        cursor.execute(sql, (name,))
+        result = cursor.fetchone()
+        if result is None:
+            return False
+        sql = "DELETE FROM memberships " \
+              "WHERE league_id=(SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (name,))
+        sql = "DELETE FROM answers " \
+              "WHERE league_id=(SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (name,))
+        sql = "DELETE FROM lineups " \
+              "WHERE league_id=(SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (name,))
+        sql = "DELETE FROM leagues WHERE name=%s"
+        cursor.execute(sql, (name,))
+        connection.commit()
+        return True
+
+
+def get_lineups(league, competition):
+    with connection.cursor() as cursor:
+        sql = "SELECT users.id, users.name, riders.name AS rider_name, riders.team, riders.value, riders.points FROM users " \
+              "JOIN riders JOIN lineups ON (lineups.user_id = users.id AND lineups.rider_id = riders.id) " \
+              "WHERE lineups.league_id IN (SELECT id FROM leagues WHERE name=%s) " \
+              "AND lineups.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+              "ORDER BY users.id ASC, riders.value DESC"
+        cursor.execute(sql, (league, competition))
+        result = cursor.fetchall()
+        return result
+
+
+def save_lineups(token, league, competition, lineups):
+    with connection.cursor() as cursor:
+        budget = 0
+        for lineup in lineups:
+            sql = "SELECT value FROM riders WHERE id=%s"
+            cursor.execute(sql, (lineup,))
+            result = cursor.fetchone()
+            if result is not None:
+                budget += result
+            else:
+                return False
+        if budget > 150 or lineups.length != 12:
+            return False
+        sql = "DELETE FROM lineups WHERE " \
+              "user_id IN (SELECT id FROM users WHERE token=%s) AND " \
+              "league_id IN (SELECT id FROM leagues WHERE name=%s) AND " \
+              "competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+        cursor.execute(sql, (token,))
+        for lineup in lineups:
+            sql = "INSERT INTO lineups (user_id, rider_id, league_id, competition_id) VALUES (" \
+                  "(SELECT id FROM users WHERE token=%s), %s, (SELECT id FROM leagues WHERE name=%s), " \
+                  "(SELECT id FROM competitions WHERE code=%s))"
+            cursor.execute(sql, (token, lineup, league, competition))
+        connection.commit()
+        return True
+
+
+def get_riders(league, competition, token):
+    with connection.cursor() as cursor:
+        response = {}
+        sql = "SELECT id, name, team, value FROM riders " \
+              "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+              "ORDER BY id ASC"
+        cursor.execute(sql, (competition,))
+        response['all_riders'] = cursor.fetchall()
+        sql = "SELECT riders.id, riders.name, riders.team, riders.value " \
+              "FROM riders JOIN lineups " \
+              "ON riders.id=lineups.rider_id " \
+              "WHERE lineups.user_id IN (SELECT id FROM users WHERE token=%s) " \
+              "AND lineups.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+              "AND lineups.league_id IN (SELECT id FROM leagues WHERE name=%s)" \
+              "ORDER BY riders.id ASC"
+        cursor.execute(sql, (token, competition, league))
+        response['my_riders'] = cursor.fetchall()
+        return response
+
+
+def get_questions(league, competition, token):
+    with connection.cursor() as cursor:
+        response = {}
+        sql = "SELECT id, question, answer_1, answer_2, answer_3, state FROM questions " \
+              "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+              "ORDER BY id ASC"
+        cursor.execute(sql, (competition,))
+        response['questions'] = cursor.fetchall()
+        sql = "SELECT question_id, answer FROM answers WHERE " \
+              "user_id IN (SELECT id FROM users WHERE token=%s) AND " \
+              "competition_id IN (SELECT id FROM competitions WHERE code=%s) AND " \
+              "league_id IN (SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (token, competition, league))
+        response['answers'] = cursor.fetchall()
+        return response
+
+
+def get_answers(league, competition):
+    with connection.cursor() as cursor:
+        result = {}
+        sql = "SELECT id, question, answer_1, answer_2, answer_3, state, answer FROM questions " \
+              "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+              "ORDER BY id ASC"
+        cursor.execute(sql, (competition,))
+        result['questions'] = cursor.fetchall()
+        sql = "SELECT user_id, question_id, answer FROM answers WHERE " \
+              "competition_id IN (SELECT id FROM competitions WHERE code=%s) AND " \
+              "league_id IN (SELECT id FROM leagues WHERE name=%s)"
+        cursor.execute(sql, (competition, league))
+        result['answers'] = cursor.fetchall()
+        return result
+
+
+def save_answers(token, league, competition, answers):
+    with connection.cursor() as cursor:
+        sql = "DELETE FROM answers WHERE " \
+              "user_id IN (SELECT id FROM users WHERE token=%s) AND " \
+              "league_id IN (SELECT id FROM leagues WHERE name=%s) AND " \
+              "competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+        cursor.execute(sql, (token, league, competition))
+        for answer in answers:
+            sql = "INSERT INTO answers (user_id, question_id, league_id, competition_id, answer) " \
+                  "VALUES (" \
+                  "(SELECT id FROM users WHERE token=%s), " \
+                  "%s, " \
+                  "(SELECT id FROM leagues WHERE name=%s), " \
+                  "(SELECT id FROM competitions WHERE code=%s), " \
+                  "%s)"
+            cursor.execute(sql, (token, answer['question_id'], league, competition, answer['answer']))
+        connection.commit()
+        return True
+
+
+def get_standings(league, competition):
+    lineups = get_lineups(league, competition)
+    answers = get_answers(league, competition)
+    standings = []
+    for lineup in lineups:
+        if len(standings) == 0 or lineup['id'] != standings[len(standings) - 1]['id']:
+            standing = dict()
+            standing['id'] = lineup['id']
+            standing['name'] = lineup['name']
+            standing['points'] = lineup['points']
+            standing['value'] = lineup['value']
+            standings.append(standing)
+        else:
+            standings[len(standings) - 1]['points'] += lineup['points']
+            standings[len(standings) - 1]['value'] += lineup['value']
+    for standing in standings:
+        for answer in answers['answers']:
+            if answer['user_id'] == standing['id']:
+                for question in answers['questions']:
+                    if question['id'] == answer['question_id']:
+                        if answer['answer'] == question['answer']:
+                            standing['points'] += 50
+                        break
+    return standings
+
+
+def return_description(code, endpoint, method):
+    response = dict()
+    if code == 400:
+        response['description'] = "Bad request."
+    elif code == 401:
+        response['description'] = "Unauthorized"
+    elif code == 403:
+        response['description'] = "Forbidden."
+    elif code == 409:
+        if endpoint == "/auth/register":
+            response['description'] = "User already exists."
+        elif endpoint == "/memberships":
+            if method == "POST":
+                response['description'] = "User already member of this league or league does not exist."
+            elif method == "DELETE":
+                response['description'] = "User is not member of this league."
+        elif endpoint == "/competitions":
+            if method == "POST":
+                response['description'] = "Competition already exists."
+            elif method == "DELETE":
+                response['description'] = "Competition does not exist."
+        elif endpoint == "/leagues":
+            if method == "POST":
+                response['description'] = "League already exists."
+            elif method == "DELETE":
+                response['description'] = "League does not exist."
+    return json.dumps(response)
+
+
+####################
+#                  #
+#   WEB SERVICES   #
+#                  #
+####################
+
+class Token(Resource):
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None:
+            return return_description(403, "/auth/token", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/auth/token", "POST"), 400
+        try:
+            new_token = request.json['new_token']
+            uid = request.json['uid']
+        except KeyError:
+            return return_description(400, "/auth/token", "POST"), 400
+        if check_uid_token(uid, auth_token):
+            save_token(uid, new_token)
+            response = dict()
+            response['new_token'] = new_token
+            response['uid'] = uid
+            return json.dumps(response), 200
+        else:
+            return return_description(403, "/auth/token", "POST"), 403
+
+
+class Register(Resource):
+    def post(self):
+        if not request.is_json:
+            return return_description(400, "/auth/register", "POST"), 400
+        obj = dict()
+        try:
+            obj['name'] = request.json['name']
+            obj['email'] = request.json['email']
+            obj['method'] = request.json['method']
+            obj['uid'] = request.json['uid']
+            obj['token'] = request.json['token']
+        except KeyError:
+            return return_description(400, "/auth/register", "POST"), 400
+        try:
+            obj['photo_url'] = request.json['photo_url']
+        except KeyError:
+            obj['photo_url'] = "null"
+        if save_user(obj):
+            user = log_user(obj['token'])
+            response = dict()
+            response['user'] = user
+            return json.dumps(response), 200
+        else:
+            return return_description(409, "/auth/register", "POST"), 409
+
+
+class Login(Resource):
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None:
+            return return_description(403, "/auth/login", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/auth/login", "POST"), 400
+        try:
+            new_token = request.json['new_token']
+            uid = request.json['uid']
+        except KeyError:
+            return return_description(400, "/auth/login", "POST"), 400
+        if check_uid_token(uid, auth_token):
+            save_token(uid, new_token)
+            user = log_user(new_token)
+            response = dict()
+            response['user'] = user
+            return json.dumps(response), 200
+        else:
+            return return_description(403, "/auth/login", "POST"), 403
+
+
+class LogOut(Resource):
+    def get(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None:
+            return return_description(403, "/auth/logout", "GET"), 403
+        if log_out(auth_token):
+            return return_description(200, "/auth/logout", "GET"), 200
+        else:
+            return return_description(403, "/auth/logout", "GET"), 403
+
+
+class Competitions(Resource):
+    def get(self):
+        response = dict()
+        response['competitions'] = get_competitions()
+        return json.dumps(response), 200
+
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/competitions", "POST"), 403
+        if not admin_user(auth_token):
+            return return_description(401, "/competitions", "POST"), 401
+        if not request.is_json:
+            return return_description(400, "/competitions", "POST"), 400
+        obj = dict()
+        try:
+            obj['name'] = request.json['name']
+            obj['year'] = request.json['year']
+            obj['state'] = request.json['state']
+            obj['code'] = request.json['code']
+        except KeyError:
+            return return_description(400, "/competitions", "POST"), 400
+        if create_competition(obj):
+            return return_description(200, "/competitions", "POST"), 200
+        return return_description(409, "/competitions", "POST"), 409
+
+    def put(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/competitions", "PUT"), 403
+        if not admin_user(auth_token):
+            return return_description(401, "/competitions", "PUT"), 401
+        if not request.is_json:
+            return return_description(400, "/competitions", "PUT"), 400
+        obj = dict()
+        try:
+            obj['state'] = request.json['state']
+            obj['code'] = request.json['code']
+        except KeyError:
+            return return_description(400, "/competitions", "PUT"), 400
+        if modify_competition(obj):
+            return return_description(200, "/competitions", "PUT"), 200
+        return return_description(409, "/competitions", "PUT"), 409
+
+
+class Memberships(Resource):
+    def get(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/memberships", "GET"), 403
+        response = dict()
+        response['memberships'] = get_memberships(auth_token)
+        return json.dumps(response), 200
+
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/memberships", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/memberships", "POST"), 400
+        try:
+            league = request.json['league']
+        except KeyError:
+            return return_description(400, "/memberships", "POST"), 400
+        if create_membership(auth_token, league):
+            response = dict()
+            response['memberships'] = get_memberships(auth_token)
+            return json.dumps(response), 200
+        return return_description(409, "/memberships", "POST"), 409
+
+    def delete(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/memberships", "DELETE"), 403
+        if not request.is_json:
+            return return_description(400, "/memberships", "DELETE"), 400
+        try:
+            league = request.json['league']
+        except KeyError:
+            return return_description(400, "/memberships", "DELETE"), 400
+        if delete_membership(auth_token, league):
+            response = dict()
+            response['memberships'] = get_memberships(auth_token)
+            return json.dumps(response), 200
+        return return_description(409, "/memberships", "DELETE"), 409
+
+
+class Leagues(Resource):
+    def get(self):
+        response = dict()
+        response['leagues'] = get_leagues()
+        return json.dumps(response), 200
+
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/leagues", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/leagues", "POST"), 400
+        try:
+            league = request.json['league']
+        except KeyError:
+            return return_description(400, "/leagues", "POST"), 400
+        if create_league(auth_token, league):
+            response = dict()
+            response['leagues'] = get_memberships(auth_token)
+            return json.dumps(response), 200
+        return return_description(409, "/leagues", "POST"), 409
+
+    def delete(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/leagues", "DELETE"), 403
+        if not admin_user(auth_token):
+            return return_description(401, "/leagues", "DELETE"), 401
+        if not request.is_json:
+            return return_description(400, "/leagues", "DELETE"), 400
+        try:
+            league = request.json['league']
+        except KeyError:
+            return return_description(400, "/leagues", "DELETE"), 400
+        if delete_league(league):
+            return return_description(200, "/leagues", "DELETE"), 200
+        return return_description(409, "/leagues", "DELETE"), 409
+
+
+class Lineups(Resource):
+    def get(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/lineups", "GET"), 403
+        if not user_in_league(auth_token, league) or not competition_started(competition):
+            return return_description(401, "/lineups", "GET"), 401
+        response = dict()
+        response['lineups'] = get_lineups(league, competition)
+        return json.dumps(response), 200
+
+    def post(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/lineups", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/lineups", "POST"), 400
+        try:
+            lineups = request.json['lineups']
+        except KeyError:
+            return return_description(400, "/lineups", "POST"), 400
+        if not user_in_league(auth_token, league) or competition_started(competition):
+            return return_description(401, "/lineups", "POST"), 401
+        if save_lineups(auth_token, league, competition, lineups):
+            return return_description(200, "/lineups", "POST")
+        return return_description(400, "/lineups", "POST"), 400
+
+
+class Riders(Resource):
+    def get(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/riders", "GET"), 403
+        if not user_in_league(auth_token, league) or competition_started(competition):
+            return return_description(401, "/riders", "GET"), 401
+        return json.dumps(get_riders(league, competition, auth_token)), 200
+
+
+class Questions(Resource):
+    def get(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/questions", "GET"), 403
+        if not user_in_league(auth_token, league) or competition_started(competition):
+            return return_description(401, "/questions", "GET"), 401
+        return json.dumps(get_questions(league, competition, auth_token)), 200
+
+
+class Answers(Resource):
+    def get(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/answers", "GET"), 403
+        if not user_in_league(auth_token, league) or not competition_started(competition):
+            return return_description(401, "/answers", "GET"), 401
+        return json.dumps(get_answers(league, competition)), 200
+
+    def post(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/answers", "POST"), 403
+        if not request.is_json:
+            return return_description(400, "/answers", "POST"), 400
+        try:
+            answers = request.json['answers']
+        except KeyError:
+            return return_description(400, "/answers", "POST"), 400
+        if not user_in_league(auth_token, league) or competition_started(competition):
+            return return_description(401, "/answers", "POST"), 401
+        if save_answers(auth_token, league, competition, answers):
+            return return_description(200, "/answers", "POST")
+        return return_description(400, "/answers", "POST"), 400
+
+
+class Standings(Resource):
+    def get(self, league, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        if auth_token is None or not valid_token(auth_token):
+            return return_description(403, "/answers", "GET"), 403
+        if not user_in_league(auth_token, league):
+            return return_description(401, "/answers", "GET"), 401
+        return json.dumps(get_standings(league, competition)), 200
+
+
+# Auth endpoints
+api.add_resource(Token, "/auth/token")
+api.add_resource(Register, "/auth/register")
+api.add_resource(Login, "/auth/login")
+# Logout commented due to conflicts in use
+# api.add_resource(LogOut, "/auth/logout")
+
+# Other endpoints
+api.add_resource(Competitions, "/competitions")
+api.add_resource(Memberships, "/memberships")
+api.add_resource(Leagues, "/leagues")
+api.add_resource(Lineups, "/lineups/<string:league>/<string:competition>")
+api.add_resource(Riders, "/riders/<string:league>/<string:competition>")
+api.add_resource(Questions, "/questions/<string:league>/<string:competition>")
+api.add_resource(Answers, "/answers/<string:league>/<string:competition>")
+api.add_resource(Standings, "/standings/<string:league>/<string:competition>")
+
+app.run(debug=True, port='5000', host='0.0.0.0')
