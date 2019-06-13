@@ -184,7 +184,7 @@ def create_membership(token, league):
         if league_id is None:
             return False
         sql = "INSERT INTO memberships (user_id, league_id) " \
-              "VALUES ((SELECT id FROM users WHERE token=%s), )"
+              "VALUES ((SELECT id FROM users WHERE token=%s), %s)"
         cursor.execute(sql, (token, league_id))
         connection.commit()
         return True
