@@ -270,7 +270,7 @@ def save_lineups(token, league, competition, lineups):
         budget = 0
         for lineup in lineups:
             sql = "SELECT value FROM riders WHERE id=%s"
-            cursor.execute(sql, (lineup,))
+            cursor.execute(sql, (lineup['id'],))
             result = cursor.fetchone()
             if result is not None:
                 budget += result
@@ -738,9 +738,9 @@ class Standings(Resource):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         if auth_token is None or not valid_token(auth_token):
-            return return_description(403, "/answers", "GET"), 403
+            return return_description(403, "/standings", "GET"), 403
         if not user_in_league(auth_token, league):
-            return return_description(401, "/answers", "GET"), 401
+            return return_description(401, "/standings", "GET"), 401
         return json.dumps(get_standings(league, competition)), 200
 
 
