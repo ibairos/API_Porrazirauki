@@ -391,6 +391,14 @@ def get_standings(league, competition):
     return standings
 
 
+def get_members_number(league_id):
+    with connection.cursor() as cursor:
+        sql = "SELECT * FROM memberships WHERE league_id=%s"
+        cursor.execute(sql, (league_id,))
+        result = cursor.fetchall()
+        return len(result)
+
+
 def return_description(code, endpoint, method):
     response = dict()
     if code == 400:
@@ -606,6 +614,8 @@ class Leagues(Resource):
     def get(self):
         response = dict()
         response['leagues'] = get_leagues()
+        for league in response['leagues']:
+            league['members'] = get_members_number(league['id'])
         return json.dumps(response), 200
 
     def post(self):
