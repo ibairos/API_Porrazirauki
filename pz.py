@@ -368,9 +368,9 @@ def save_answers(connection, token, league, competition, answers):
         return True
 
 
-def get_standings(league, competition):
-    lineups = get_lineups(league, competition)
-    answers = get_answers(league, competition)
+def get_standings(connection, league, competition):
+    lineups = get_lineups(connection, league, competition)
+    answers = get_answers(connection, league, competition)
     standings = []
     for lineup in lineups:
         if len(standings) == 0 or lineup['id'] != standings[len(standings) - 1]['id']:
@@ -824,7 +824,7 @@ class Standings(Resource):
                 return return_description(403, "/standings", "GET"), 403
             if not user_in_league(connection, auth_token, league):
                 return return_description(401, "/standings", "GET"), 401
-            return json.dumps(get_standings(league, competition)), 200
+            return json.dumps(get_standings(connection, league, competition)), 200
         finally:
             connection.close()
 
