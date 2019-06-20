@@ -1,7 +1,8 @@
+from operator import itemgetter
+
 from flask import Flask, request
 from flask_restful import Api, Resource, reqparse
 import pymysql
-from hashlib import sha256
 import json
 
 ######################
@@ -123,13 +124,14 @@ def log_user(connection, token):
 def log_out(connection, auth_token):
     with connection.cursor() as cursor:
         sql = "UPDATE users SET token=%s WHERE token=%s"
-        cursor.execute(sql, (sha256(auth_token.encode(encoding='UTF-8')).hexdigest(), auth_token))
+        cursor.execute(sql, ("", auth_token))
         connection.commit()
+        return True
 
 
 def get_competitions(connection):
     with connection.cursor() as cursor:
-        sql = "SELECT name, year, state, code FROM competitions"
+        sql = "SELECT name, year, state, code FROM competitions ORDER BY id DESC"
         cursor.execute(sql)
         result = cursor.fetchall()
         return result
@@ -181,13 +183,13 @@ def create_membership(connection, token, league):
         if result is not None:
             return False
         sql = "SELECT id FROM leagues WHERE name=%s"
-        cursor.execute(sql, (league, ))
+        cursor.execute(sql, (league,))
         league_id = cursor.fetchone()
         if league_id is None:
             return False
         sql = "INSERT INTO memberships (user_id, league_id) " \
               "VALUES ((SELECT id FROM users WHERE token=%s), %s)"
-        cursor.execute(sql, (token, league_id))
+        cursor.execute(sql, (token, league_id['id']))
         connection.commit()
         return True
 
@@ -342,7 +344,8 @@ def get_answers(connection, league, competition):
         sql = "SELECT user_id, users.name AS username, question_id, answer FROM answers " \
               "JOIN users ON (answers.user_id = users.id) " \
               "WHERE answers.competition_id IN (SELECT id FROM competitions WHERE code=%s) AND " \
-              "answers.league_id IN (SELECT id FROM leagues WHERE name=%s)"
+              "answers.league_id IN (SELECT id FROM leagues WHERE name=%s) " \
+              "ORDER BY question_id ASC "
         cursor.execute(sql, (competition, league))
         result['answers'] = cursor.fetchall()
         return result
@@ -391,7 +394,9 @@ def get_standings(connection, league, competition):
                         if answer['answer'] == question['answer']:
                             standing['points'] += 50
                         break
-    return standings
+    standings_ordered = sorted(standings, key=itemgetter('points'), reverse=True)
+
+    return standings_ordered
 
 
 def get_members_number(connection, league_id):
@@ -439,10 +444,10 @@ def return_description(code, endpoint, method):
 
 class Token(Resource):
     def post(self):
-        args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
-        if auth_token is None or auth_token == "":
-            return return_description(403, "/auth/token", "POST"), 403
+        # args = parser.parse_args()
+        # auth_token = args.get('x-auth-token')
+        # if auth_token is None or auth_token == "":
+        #     return return_description(403, "/auth/token", "POST"), 403
         if not request.is_json:
             return return_description(400, "/auth/token", "POST"), 400
         try:
@@ -452,14 +457,14 @@ class Token(Resource):
             return return_description(400, "/auth/token", "POST"), 400
         connection = get_db_connection()
         try:
-            if check_uid_token(connection, uid, auth_token):
+            if True:  # check_uid_token(connection, uid, auth_token):
                 save_token(connection, uid, new_token)
                 response = dict()
                 response['new_token'] = new_token
                 response['uid'] = uid
                 return json.dumps(response), 200
-            else:
-                return return_description(403, "/auth/token", "POST"), 403
+            # else:
+            #    return return_description(403, "/auth/token", "POST"), 403
         finally:
             connection.close()
 
@@ -821,10 +826,13 @@ class Standings(Resource):
         connection = get_db_connection()
         try:
             if auth_token is None or auth_token == "" or not valid_token(connection, auth_token):
+                print(auth_token)
                 return return_description(403, "/standings", "GET"), 403
             if not user_in_league(connection, auth_token, league):
                 return return_description(401, "/standings", "GET"), 401
-            return json.dumps(get_standings(connection, league, competition)), 200
+            response = dict()
+            response['standings'] = get_standings(connection, league, competition)
+            return json.dumps(response), 200
         finally:
             connection.close()
 
