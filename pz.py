@@ -1,10 +1,10 @@
 from operator import itemgetter
-
 from flask import Flask, request
 from flask_restful import Api, Resource, reqparse
 from flask_restful.utils import cors
 import pymysql
 import json
+from logger import Logger
 
 ######################
 #                    #
@@ -13,14 +13,17 @@ import json
 ######################
 
 # App initialization
+from scraper import Scraper
+
 app = Flask(__name__)
 api = Api(app)
-# api.decorators = [cors.crossdomain(origin='*')]
-
 
 # Request parser
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
+
+# logger
+logger = Logger()
 
 
 #################
@@ -134,7 +137,7 @@ def log_out(connection, auth_token):
 
 def get_competitions(connection):
     with connection.cursor() as cursor:
-        sql = "SELECT name, year, state, code FROM competitions ORDER BY id DESC"
+        sql = "SELECT * FROM competitions ORDER BY id DESC"
         cursor.execute(sql)
         result = cursor.fetchall()
         return result
@@ -283,8 +286,13 @@ def save_lineups(connection, token, league, competition, lineups):
             if result is not None:
                 budget += result['value']
             else:
+                logger.debug("Rider not found. ID = " + str(lineup['id']))
                 return False
-        if budget >= 150.1 or len(lineups) != 12:
+        if budget >= 150.1:
+            logger.debug("Budget exceeded: " + str(budget))
+            return False
+        elif len(lineups) != 12:
+            logger.debug("Wrong number of riders: " + str(len(lineups)))
             return False
         sql = "DELETE FROM lineups WHERE " \
               "user_id IN (SELECT id FROM users WHERE token=%s) AND " \
@@ -440,13 +448,13 @@ def delete_points(connection, competition):
 def update_points(connection, competition):
     with connection.cursor() as cursor:
         points = get_points(connection, competition)
-
         riders_and_points = []
         for point in points:
             found = False
             for rider_and_points in riders_and_points:
                 if point['rider_id'] == rider_and_points['rider_id']:
                     rider_and_points['points'] += point['points']
+                    found = True
             if not found:
                 rider_and_points = dict()
                 rider_and_points['rider_id'] = point['rider_id']
@@ -456,11 +464,67 @@ def update_points(connection, competition):
         if delete_points(connection, competition):
             for rider in riders_and_points:
                 sql = "UPDATE riders SET points=%s WHERE id=%s"
-                cursor.execute(sql, (rider['rider_id'], rider['points']))
+                cursor.execute(sql, (rider['points'], rider['rider_id']))
                 connection.commit()
         else:
             return False
 
+        return True
+
+
+def add_points(connection, competition):
+    current_competition = get_competitions(connection)[0]
+    last_index = current_competition['last_index']
+    year = current_competition['year']
+    scraper = Scraper(logger)
+    riders_and_points = scraper.get_points(current_competition['name_eus'], last_index, year)
+
+    if riders_and_points is None:
+        return False
+
+    last_stage = get_last_stage(connection, competition)
+
+    if last_stage == -1:
+        stage = 1
+    elif last_stage == 21:
+        stage = 0
+    elif last_stage == 0:
+        return False
+    else:
+        stage = last_stage + 1
+
+    if save_points(connection, competition, stage, riders_and_points):
+        save_last_index(connection, competition, last_index + 1)
+        return True
+    else:
+        return False
+
+
+def get_last_stage(connection, competition):
+    with connection.cursor() as cursor:
+        sql = "SELECT stage FROM points " \
+              "WHERE competition_id = (SELECT id FROM competitions WHERE code=%s) " \
+              "ORDER BY stage DESC"
+        cursor.execute(sql, (competition,))
+        stages = cursor.fetchall()
+
+        if len(stages) <= 0:
+            return -1
+
+        if stages[0]['stage'] < 21:
+            return stages[0]['stage']
+        elif stages[len(stages) - 1]['stage'] == 0:
+            return 0
+        else:
+            return 21
+
+
+def save_last_index(connection, competition, last_index):
+    with connection.cursor() as cursor:
+        sql = "UPDATE competitions SET last_index = %s " \
+              "WHERE code = %s"
+        cursor.execute(sql, (last_index, competition))
+        connection.commit()
         return True
 
 
@@ -495,9 +559,12 @@ def get_standings(connection, league, competition):
 def save_points(connection, competition, stage, points):
     with connection.cursor() as cursor:
         for point in points:
-            sql = "INSERT INTO points (rider_id, competition_id, stage, points) VALUES (" \
-                  "%s, (SELECT id FROM competitions WHERE code=%s), %s, %s)"
-            cursor.execute(sql, (point['rider_id'], competition, stage, point['points']))
+            sql = "INSERT INTO points (rider_id, competition_id, stage, points) " \
+                  "VALUES (" \
+                  "(SELECT id FROM riders WHERE name=%s AND " \
+                  "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
+                  "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
+            cursor.execute(sql, (point['name'], competition, competition, stage, point['points']))
         connection.commit()
         return True
 
@@ -844,16 +911,25 @@ class Lineups(Resource):
             if auth_token is None or auth_token == "" or not valid_token(connection, auth_token):
                 return return_description(403, "/lineups", "POST"), 403
             if not request.is_json:
+                logger.debug("Request is not JSON")
                 return return_description(400, "/lineups", "POST"), 400
             try:
+                logger.debug("Getting lineups")
+                logger.debug("Request: " + json.dumps(request))
                 lineups = request.json['lineups']
+                logger.debug("Lineups: " + json.dumps(lineups))
             except KeyError:
+                logger.debug("No lineups key")
                 return return_description(400, "/lineups", "POST"), 400
+            logger.debug("Checking access")
             if not user_in_league(connection, auth_token, league) or competition_started(connection, competition):
                 return return_description(401, "/lineups", "POST"), 401
+            logger.debug("User in league and competition not started")
             if save_lineups(connection, auth_token, league, competition, lineups):
                 return return_description(200, "/lineups", "POST")
-            return return_description(400, "/lineups", "POST"), 400
+            else:
+                logger.debug("Error saving lineups")
+                return return_description(400, "/lineups", "POST"), 400
         finally:
             connection.close()
 
@@ -973,7 +1049,6 @@ class Standings(Resource):
         connection = get_db_connection()
         try:
             if auth_token is None or auth_token == "" or not valid_token(connection, auth_token):
-                print(auth_token)
                 return return_description(403, "/standings", "GET"), 403
             if not user_in_league(connection, auth_token, league):
                 return return_description(401, "/standings", "GET"), 401
@@ -1005,9 +1080,22 @@ class Update(Resource):
         auth_token = args.get('x-auth-token')
         connection = get_db_connection()
         try:
-            if auth_token is None or auth_token == "" or not not admin_user(connection, auth_token):
+            if auth_token is None or auth_token == "" or not admin_user(connection, auth_token):
                 return return_description(403, "/update", "GET"), 403
             if update_points(connection, competition):
+                return return_description(200, "/update", "GET")
+            return return_description(400, "/update", "GET"), 400
+        finally:
+            connection.close()
+
+    def post(self, competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        connection = get_db_connection()
+        try:
+            if auth_token is None or auth_token == "" or not admin_user(connection, auth_token):
+                return return_description(403, "/update", "GET"), 403
+            if add_points(connection, competition) and update_points(connection, competition):
                 return return_description(200, "/update", "GET")
             return return_description(400, "/update", "GET"), 400
         finally:
