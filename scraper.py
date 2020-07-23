@@ -11,7 +11,7 @@ class Scraper(object):
     def get_points(self, competition, last_index, year):
         self.__logger.info("Competition: " + competition + ", Last index: " + str(last_index) + ", Year: " + str(year))
         # Create a display
-        display = Display(visible=0, size=(800, 800))
+        display = Display(visible=0, size=(1200, 1200))
         display.start()
 
         # Create a new Firefox session
@@ -22,7 +22,10 @@ class Scraper(object):
         # Navigate to the application home page
         driver.get("http://www.tropela.eus/eu/" + str(year))
 
-        elements = driver.find_elements_by_xpath("//*[contains(text(), '" + competition + "')]")
+        elements = driver.find_elements_by_class_name('mb-0')
+
+        xpath = str("//*[contains(text(), '%s')]" % competition)
+        # elements = class_elements.find_elements_by_xpath(xpath)
 
         vuelta_link = None
         for element in elements:
