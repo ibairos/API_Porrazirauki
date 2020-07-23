@@ -136,11 +136,11 @@ def log_out(connection, auth_token):
 
 
 def get_competitions(connection):
-    with connection.cursor() as cursor:
-        sql = "SELECT * FROM competitions ORDER BY id DESC"
-        cursor.execute(sql)
-        result = cursor.fetchall()
-        return result
+        with connection.cursor() as cursor:
+            sql = "SELECT name, year, state, code FROM competitions ORDER BY id DESC"
+            cursor.execute(sql)
+            result = cursor.fetchall()
+            return result
 
 
 def create_competition(connection, parameters):
@@ -494,7 +494,6 @@ def add_points(connection, competition):
         stage = last_stage + 1
 
     if save_points(connection, competition, stage, riders_and_points):
-        save_last_index(connection, competition, last_index + 1)
         return True
     else:
         return False
@@ -511,21 +510,12 @@ def get_last_stage(connection, competition):
         if len(stages) <= 0:
             return -1
 
-        if stages[0]['stage'] < 21:
-            return stages[0]['stage']
-        elif stages[len(stages) - 1]['stage'] == 0:
+        if stages[0] < 21:
+            return stages[0]
+        elif stages[len(stages) - 1] == 0:
             return 0
         else:
             return 21
-
-
-def save_last_index(connection, competition, last_index):
-    with connection.cursor() as cursor:
-        sql = "UPDATE competitions SET last_index = %s " \
-              "WHERE code = %s"
-        cursor.execute(sql, (last_index, competition))
-        connection.commit()
-        return True
 
 
 def get_standings(connection, league, competition):
@@ -1095,7 +1085,7 @@ class Update(Resource):
         try:
             if auth_token is None or auth_token == "" or not admin_user(connection, auth_token):
                 return return_description(403, "/update", "GET"), 403
-            if add_points(connection, competition) and update_points(connection, competition):
+            if add_points(connection, competition):
                 return return_description(200, "/update", "GET")
             return return_description(400, "/update", "GET"), 400
         finally:
@@ -1142,4 +1132,5 @@ api.add_resource(Points, "/points/<string:competition>/<int:stage>")
 api.add_resource(Update, "/update/<string:competition>")
 api.add_resource(Default, "/default")
 
-app.run(debug=True, port='5000', host='0.0.0.0', threaded=True)
+if __name__ == "__main__":
+    app.run(debug=True, port=5000, host='0.0.0.0', threaded=True)

@@ -1,6 +1,5 @@
 import logging
 import sys
-from contextlib import redirect_stdout
 
 
 class Logger(object):
