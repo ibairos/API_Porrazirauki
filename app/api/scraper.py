@@ -1,11 +1,14 @@
+import json
+
 from pyvirtualdisplay import Display
 from selenium import webdriver
-import json
+
+from app.logger import Logger
 
 
 class Scraper(object):
-    def __init__(self, logger):
-        self.__logger = logger
+    def __init__(self):
+        self.__logger = Logger()
         self.__logger.info("Initialized scraper")
 
     def get_points(self, competition, last_index, year):

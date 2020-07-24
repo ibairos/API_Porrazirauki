@@ -25,8 +25,6 @@ class Logger(object):
         ch2.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
         self.__logger.addHandler(ch2)
 
-        self.__logger.info("**** STARTED EXECUTION ****\n")
-
     def info(self, msg, *args, **kwargs):
         self.__logger.info(msg, *args, **kwargs)
 
