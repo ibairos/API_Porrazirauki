@@ -293,7 +293,7 @@ class Lineups(Resource):
             return custom_return(400, "/lineups", "POST")
         try:
             logger.debug("Getting lineups")
-            logger.debug("Request: " + json.dumps(request))
+            logger.debug("Request: " + json.dumps(request.json))
             lineups = request.json['lineups']
             logger.debug("Lineups: " + json.dumps(lineups))
         except KeyError:
@@ -323,7 +323,7 @@ class Riders(Resource):
         return json.dumps(database.get_riders(league, competition, auth_token))
 
     @staticmethod
-    def post(league, competition):  # TODO remove league from request
+    def post(competition):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         database = Database()
@@ -355,7 +355,7 @@ class Questions(Resource):
         return json.dumps(database.get_questions(league, competition, auth_token))
 
     @staticmethod
-    def post(league, competition):  # TODO remove league from request
+    def post(competition):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         database = Database()

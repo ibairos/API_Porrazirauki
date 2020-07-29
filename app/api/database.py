@@ -61,8 +61,7 @@ class Database(object):
                   "(SELECT league_id FROM memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s))"
             cursor.execute(sql, (token,))
             self.connection.commit()
-            # TODO return just the necessary information
-            sql = "SELECT * " \
+            sql = "SELECT name, email, token " \
                   "FROM users " \
                   "WHERE token=%s"
             cursor.execute(sql, (token,))
@@ -407,7 +406,7 @@ class Database(object):
                   "JOIN users ON (answers.user_id = users.id) " \
                   "WHERE answers.competition_id IN (SELECT id FROM competitions WHERE code=%s) AND " \
                   "answers.league_id IN (SELECT id FROM leagues WHERE name=%s) " \
-                  "ORDER BY question_id ASC "
+                  "ORDER BY user_id ASC, question_id ASC"
             cursor.execute(sql, (competition, league))
             result['answers'] = cursor.fetchall()
             return result
