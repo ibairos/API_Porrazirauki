@@ -433,9 +433,10 @@ class Points(Resource):
             return custom_return(400, "/points", "POST")
         try:
             points = request.json['points']
+            combativity_rider = request.json['combativity'] if 'combativity' in request.json else ''
         except KeyError:
             return custom_return(400, "/points", "POST")
-        if database.save_points(competition, stage, points):
+        if database.save_points(competition, stage, points, combativity_rider):
             return custom_return(200, "/points", "POST")
         return custom_return(400, "/points", "POST")
 
