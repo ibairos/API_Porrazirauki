@@ -457,7 +457,7 @@ class Database(object):
 
         return standings_ordered
 
-    def save_points(self, competition, stage, points):
+    def save_points(self, competition, stage, points, combativity_rider=''):
         with self.connection.cursor() as cursor:
             for point in points:
                 sql = "INSERT INTO points " \
@@ -467,6 +467,14 @@ class Database(object):
                       "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
                       "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
                 cursor.execute(sql, (point['name'], competition, competition, stage, point['points']))
+            if combativity_rider != '':
+                sql = "INSERT INTO points " \
+                      "(rider_id, competition_id, stage, points) " \
+                      "VALUES (" \
+                      "(SELECT id FROM riders WHERE name=%s AND " \
+                      "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
+                      "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
+                cursor.execute(sql, (combativity_rider, competition, competition, stage, 25))
             self.connection.commit()
             return True
 
