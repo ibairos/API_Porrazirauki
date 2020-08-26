@@ -63,6 +63,7 @@ class Register(Resource):
             obj['photo_url'] = "null"
         database = Database()
         if database.save_user(obj):
+            database.create_membership(obj['token'], "Zirauki")  # TODO scale the whole thing and remove this
             user = database.log_user(obj['token'])
             response = dict()
             response['user'] = user
