@@ -23,3 +23,4 @@ api.add_resource(endpoints.Standings, "/standings/<string:league>/<string:compet
 api.add_resource(endpoints.Points, "/points/<string:competition>/<int:stage>")
 api.add_resource(endpoints.Update, "/update/<string:competition>")
 api.add_resource(endpoints.Default, "/default")
+api.add_resource(endpoints.Stats, "/stats/<string:competition>")

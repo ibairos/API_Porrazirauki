@@ -437,7 +437,7 @@ class Points(Resource):
             combativity_rider = request.json['combativity'] if 'combativity' in request.json else ''
         except KeyError:
             return custom_return(400, "/points", "POST")
-        if database.save_points(competition, stage, points, combativity_rider):
+        if database.save_points(competition, stage, points, combativity_rider=combativity_rider):
             return custom_return(200, "/points", "POST")
         return custom_return(400, "/points", "POST")
 
@@ -477,3 +477,17 @@ class Update(Resource):
         if database.add_points(competition):
             return custom_return(200, "/update", "GET")
         return custom_return(400, "/update", "GET")
+
+
+class Stats(Resource):
+    @staticmethod
+    def get(competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        database = Database()
+        if auth_token is None or auth_token == "" or not database.valid_token(auth_token):
+            return custom_return(403, "/stats", "GET")
+
+        riders = database.get_rider_stats(competition)
+
+        return json.dumps({"riders": riders})

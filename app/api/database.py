@@ -90,7 +90,7 @@ class Database(object):
 
     def get_competitions(self):
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code " \
+            sql = "SELECT name, year, state, code, last_index, name_eus " \
                   "FROM competitions " \
                   "ORDER BY id DESC"
             cursor.execute(sql)
@@ -324,7 +324,7 @@ class Database(object):
             response = {}
             sql = "SELECT id, name, team, value FROM riders " \
                   "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
-                  "ORDER BY id ASC"
+                  "ORDER BY value DESC"
             cursor.execute(sql, (competition,))
             response['all_riders'] = cursor.fetchall()
             sql = "SELECT riders.id, riders.name, riders.team, riders.value " \
@@ -333,10 +333,18 @@ class Database(object):
                   "WHERE lineups.user_id IN (SELECT id FROM users WHERE token=%s) " \
                   "AND lineups.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
                   "AND lineups.league_id IN (   SELECT id FROM leagues WHERE name=%s)" \
-                  "ORDER BY riders.id ASC"
+                  "ORDER BY riders.value DESC"
             cursor.execute(sql, (token, competition, league))
             response['my_riders'] = cursor.fetchall()
             return response
+
+    def get_rider_stats(self, competition):
+        with self.connection.cursor() as cursor:
+            sql = "SELECT name, team, value, points FROM riders " \
+                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+                  "ORDER BY id ASC"
+            cursor.execute(sql, (competition,))
+            return cursor.fetchall()
 
     def save_riders(self, competition, riders):
         with self.connection.cursor() as cursor:
@@ -457,7 +465,7 @@ class Database(object):
 
         return standings_ordered
 
-    def save_points(self, competition, stage, points, combativity_rider=''):
+    def save_points(self, competition, stage, points, combativity_rider='', index=0):
         with self.connection.cursor() as cursor:
             for point in points:
                 sql = "INSERT INTO points " \
@@ -475,6 +483,11 @@ class Database(object):
                       "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
                       "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
                 cursor.execute(sql, (combativity_rider, competition, competition, stage, 25))
+            if index != 0:
+                sql = "UPDATE competitions " \
+                      "SET last_index=%s " \
+                      "WHERE code=%s"
+                cursor.execute(sql, (index, competition))
             self.connection.commit()
             return True
 
@@ -509,7 +522,9 @@ class Database(object):
         last_index = current_competition['last_index']
         year = current_competition['year']
         scraper = Scraper()
-        riders_and_points = scraper.get_points(current_competition['name_eus'], last_index, year)
+        index, riders_and_points = scraper.get_points(current_competition['name_eus'], last_index, year)
+
+        self.logger.info("{}".format(riders_and_points))
 
         if riders_and_points is None:
             return False
@@ -525,7 +540,7 @@ class Database(object):
         else:
             stage = last_stage + 1
 
-        if self.save_points(competition, stage, riders_and_points):
+        if self.save_points(competition, stage, riders_and_points, index=index):
             return True
         else:
             return False
@@ -561,9 +576,9 @@ class Database(object):
             if len(stages) <= 0:
                 return -1
 
-            if stages[0] < 21:
-                return stages[0]
-            elif stages[len(stages) - 1] == 0:
+            if stages[0]['stage'] < 21:
+                return stages[0]['stage']
+            elif stages[len(stages) - 1]['stage'] == 0:
                 return 0
             else:
                 return 21
