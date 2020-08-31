@@ -18,7 +18,11 @@ class Scraper(object):
         display.start()
 
         # Create a new Firefox session
-        driver = webdriver.Chrome()
+        chrome_options = webdriver.ChromeOptions()
+        prefs = {"profile.managed_default_content_settings.images": 2}
+        chrome_options.add_experimental_option("prefs", prefs)
+        driver = webdriver.Chrome(chrome_options=chrome_options)
+        # driver = webdriver.Chrome()
         driver.implicitly_wait(30)
         driver.maximize_window()
 
@@ -27,21 +31,21 @@ class Scraper(object):
 
         elements = driver.find_elements_by_class_name('mb-0')
 
-        xpath = str("//*[contains(text(), '%s')]" % competition)
+        # xpath = str("//*[contains(text(), '%s')]" % competition)
         # elements = class_elements.find_elements_by_xpath(xpath)
 
-        vuelta_link = None
+        competition_link = None
         for element in elements:
             if element.text == competition:
-                vuelta_link = element
+                competition_link = element
                 break
 
-        if vuelta_link is None:
+        if competition_link is None:
             self.__logger.error("No " + competition + " link")
             return None
 
         previous_title = driver.title
-        vuelta_link.click()
+        competition_link.click()
 
         if driver.title == previous_title:
             self.__logger.error("No page navigation occurred")
@@ -71,8 +75,8 @@ class Scraper(object):
 
         self.__logger.info("Closed driver...")
 
-        if index == last_index + 1:
-            return riders_and_points
+        if index == last_index + 1 or last_index == 0:
+            return index, riders_and_points
         else:
             self.__logger.error("Wrong index. OLD: " + str(last_index) + ", NEW: " + str(index))
             return None

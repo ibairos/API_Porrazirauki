@@ -1,5 +1,5 @@
 PyVirtualDisplay~=1.3.2
-selenium~=3.141.0
+selenium>=3.141.0
 PyMySQL~=0.10.0
 Deprecated~=1.2.10
 Flask~=1.1.2
