@@ -474,7 +474,7 @@ class Update(Resource):
         database = Database()
         if auth_token is None or auth_token == "" or not database.admin_user(auth_token):
             return custom_return(403, "/update", "GET")
-        if database.add_points(competition):
+        if database.add_points_scraper(competition):
             return custom_return(200, "/update", "GET")
         return custom_return(400, "/update", "GET")
 

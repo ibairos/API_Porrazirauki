@@ -3,9 +3,9 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(30),
   email VARCHAR(40),
   method VARCHAR(30),
-  photo_url VARCHAR(100),
-  uid VARCHAR(100),
-  token VARCHAR(400),
+  photo_url VARCHAR(400),
+  uid VARCHAR(400),
+  token VARCHAR(1500),
   sign_up_date VARCHAR(30),
   sign_in_date VARCHAR(50)
 );
@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS competitions (
   name VARCHAR(30),
   year INT,
   state VARCHAR(20),
-  code VARCHAR(30)
+  code VARCHAR(30),
+  name_eus VARCHAR(100),
+  tropela_url VARCHAR(500)
 );
 
 CREATE TABLE IF NOT EXISTS leagues (

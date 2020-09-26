@@ -77,7 +77,8 @@ class Database(object):
             return True
 
     @deprecated
-    def check_uid_token(self, uid, auth_token):  # TODO implement new secure login
+    def check_uid_token(self, uid, auth_token):
+        # TODO implement new secure login. Look at https://firebase.google.com/docs/functions/use-cases
         with self.connection.cursor() as cursor:
             sql = "SELECT * " \
                   "FROM users " \
@@ -90,7 +91,7 @@ class Database(object):
 
     def get_competitions(self):
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code, last_index, name_eus " \
+            sql = "SELECT name, year, state, code, last_index, name_eus, tropela_url " \
                   "FROM competitions " \
                   "ORDER BY id DESC"
             cursor.execute(sql)
@@ -465,7 +466,7 @@ class Database(object):
 
         return standings_ordered
 
-    def save_points(self, competition, stage, points, combativity_rider='', index=0):
+    def save_points(self, competition, stage, points, combativity_rider=''):
         with self.connection.cursor() as cursor:
             for point in points:
                 sql = "INSERT INTO points " \
@@ -483,11 +484,11 @@ class Database(object):
                       "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
                       "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
                 cursor.execute(sql, (combativity_rider, competition, competition, stage, 25))
-            if index != 0:
+            if points is not None and len(points) > 0:
                 sql = "UPDATE competitions " \
-                      "SET last_index=%s " \
-                      "WHERE code=%s"
-                cursor.execute(sql, (index, competition))
+                      "SET last_index=last_index + 1 " \
+                      "WHERE code=%s AND last_index != 0"
+                cursor.execute(sql, (competition,))
             self.connection.commit()
             return True
 
@@ -517,19 +518,21 @@ class Database(object):
 
             return True
 
-    def add_points(self, competition):
-        current_competition = self.get_competitions()[0]
-        last_index = current_competition['last_index']
-        year = current_competition['year']
+    def add_points_scraper(self, competition_code):
+        competition = None
+        for comp in self.get_competitions():
+            if comp['code'] == competition_code:
+                competition = comp
+                break
         scraper = Scraper()
-        index, riders_and_points = scraper.get_points(current_competition['name_eus'], last_index, year)
+        points = scraper.get_points(competition['tropela_url'], competition['last_index'])
 
-        self.logger.info("{}".format(riders_and_points))
+        self.logger.info("{}".format(points))
 
-        if riders_and_points is None:
+        if points is None or len(points) == 0:
             return False
 
-        last_stage = self.get_last_stage(competition)
+        last_stage = self.get_last_stage(competition_code)
 
         if last_stage == -1:
             stage = 1
@@ -540,7 +543,7 @@ class Database(object):
         else:
             stage = last_stage + 1
 
-        if self.save_points(competition, stage, riders_and_points, index=index):
+        if self.save_points(competition_code, stage, points):
             return True
         else:
             return False
