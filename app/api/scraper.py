@@ -11,8 +11,11 @@ class Scraper(object):
         self.__logger = Logger()
         self.__logger.info("Initialized scraper")
 
-    def get_points(self, competition, last_index, year):
-        self.__logger.info("Competition: " + competition + ", Last index: " + str(last_index) + ", Year: " + str(year))
+    def get_points(self, url: str, prev_index: int) -> list:
+        self.__logger.info("URL: %s" % url)
+        self.__logger.info("Prev. index: %s" % prev_index)
+        new_url = url.replace("{{index}}", str(prev_index + 1))
+
         # Create a display
         display = Display(visible=0, size=(1200, 1200))
         display.start()
@@ -27,36 +30,7 @@ class Scraper(object):
         driver.maximize_window()
 
         # Navigate to the application home page
-        driver.get("http://www.tropela.eus/eu/" + str(year))
-
-        elements = driver.find_elements_by_class_name('mb-0')
-
-        # xpath = str("//*[contains(text(), '%s')]" % competition)
-        # elements = class_elements.find_elements_by_xpath(xpath)
-
-        competition_link = None
-        for element in elements:
-            if element.text == competition:
-                competition_link = element
-                break
-
-        if competition_link is None:
-            self.__logger.error("No " + competition + " link")
-            return None
-
-        previous_title = driver.title
-        competition_link.click()
-
-        if driver.title == previous_title:
-            self.__logger.error("No page navigation occurred")
-            return None
-
-        points_link = driver.find_element_by_link_text("Txirrindularien puntuak")
-        if points_link is None:
-            self.__logger.error("No points' link")
-
-        points_link.click()
-        driver.find_element_by_xpath("//*[contains(text(), 'Etapakoa')]").click()
+        driver.get(new_url)
 
         table = driver.find_element_by_class_name("table-sm")
 
@@ -70,13 +44,8 @@ class Scraper(object):
             riders_and_points.append(item)
             print(json.dumps(item))
 
-        index = int(str(driver.current_url).split("txirrindularien-puntuak/")[1].split("/0/")[0])
         driver.close()
 
         self.__logger.info("Closed driver...")
 
-        if index == last_index + 1 or last_index == 0:
-            return index, riders_and_points
-        else:
-            self.__logger.error("Wrong index. OLD: " + str(last_index) + ", NEW: " + str(index))
-            return None
+        return riders_and_points
