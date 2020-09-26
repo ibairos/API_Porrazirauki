@@ -350,10 +350,13 @@ class Database(object):
     def save_riders(self, competition, riders):
         with self.connection.cursor() as cursor:
             sql = "SELECT lineups.id, lineups.rider_id, lineups.user_id, lineups.league_id, riders.name " \
-                  "FROM lineups JOIN riders ON lineups.rider_id = riders.id " \
-                  "WHERE lineups.competition_id=%s ORDER BY lineups.user_id ASC"
+                  "FROM lineups JOIN riders " \
+                  "ON lineups.rider_id = riders.id " \
+                  "WHERE lineups.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "ORDER BY lineups.user_id ASC, riders.value DESC"
             cursor.execute(sql, (competition,))
             backup = cursor.fetchall()
+
             sql = "DELETE FROM lineups WHERE " \
                   "competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (competition,))
@@ -362,14 +365,18 @@ class Database(object):
             cursor.execute(sql, (competition,))
 
             for rider in riders:
-                sql = "INSERT INTO riders (competition_id, name, team, value, points) VALUES (" \
-                      "(SELECT id FROM competitions WHERE code=%s), %s, %s, %s, 0)"
+                sql = "INSERT INTO riders " \
+                      "(competition_id, name, team, value, points) " \
+                      "VALUES " \
+                      "((SELECT id FROM competitions WHERE code=%s), %s, %s, %s, 0)"
                 cursor.execute(sql, (competition, rider['name'], rider['team'], rider['value']))
             self.connection.commit()
 
             for lineup in backup:
-                sql = "INSERT INTO lineups (league_id, competition_id, rider_id, user_id) VALUES (" \
-                      "%s, (SELECT id FROM competitions WHERE code=%s), " \
+                sql = "INSERT INTO lineups " \
+                      "(league_id, competition_id, rider_id, user_id) " \
+                      "VALUES " \
+                      "(%s, (SELECT id FROM competitions WHERE code=%s), " \
                       "(SELECT id FROM riders WHERE name=%s AND competition_id IN " \
                       "(SELECT id FROM competitions WHERE code=%s)), %s)"
                 cursor.execute(sql, (lineup['league_id'], competition, lineup['name'], competition, lineup['user_id']))
