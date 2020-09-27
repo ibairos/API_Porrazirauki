@@ -374,6 +374,26 @@ class Questions(Resource):
             return custom_return(200, "/questions", "POST")
         return custom_return(400, "/questions", "POST")
 
+    @staticmethod
+    def put(competition):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        database = Database()
+        if auth_token is None or auth_token == "" or not database.valid_token(auth_token):
+            return custom_return(403, "/questions", "POST")
+        if not request.is_json:
+            return custom_return(400, "/questions", "POST")
+        try:
+            question_id = request.json['question_id']
+            answer = request.json['answer']
+        except KeyError:
+            return custom_return(400, "/questions", "POST")
+        if not database.admin_user(auth_token):
+            return custom_return(403, "/questions", "POST")
+        if database.put_questions(competition, question_id, answer):
+            return custom_return(200, "/questions", "POST")
+        return custom_return(400, "/questions", "POST")
+
 
 class Answers(Resource):
     @staticmethod

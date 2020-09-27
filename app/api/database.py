@@ -410,6 +410,15 @@ class Database(object):
             self.connection.commit()
             return True
 
+    def put_questions(self, competition, question_id, answer):
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE questions " \
+                  "SET answer=%s, state='answered' " \
+                  "WHERE id=%s"
+            cursor.execute(sql, (competition, answer, question_id))
+            self.connection.commit()
+            return True
+
     def get_answers(self, league, competition):
         with self.connection.cursor() as cursor:
             result = {}
