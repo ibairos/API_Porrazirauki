@@ -91,7 +91,7 @@ class Database(object):
 
     def get_competitions(self):
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code, last_index, name_eus, tropela_url " \
+            sql = "SELECT name, year, state, code, last_index, name_eus, tropela_url, last_stage " \
                   "FROM competitions " \
                   "ORDER BY id DESC"
             cursor.execute(sql)
