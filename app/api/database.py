@@ -496,6 +496,15 @@ class Database(object):
                       "SET last_index=last_index + 1 " \
                       "WHERE code=%s AND last_index != 0"
                 cursor.execute(sql, (competition,))
+                sql = "UPDATE porrazirauki.competitions " \
+                      "SET last_stage= CASE " \
+                      " WHEN last_stage=-1 THEN 1 " \
+                      " WHEN last_stage=21 THEN 0 " \
+                      " WHEN last_stage>0 THEN last_stage + 1 " \
+                      " ELSE 0 " \
+                      "END " \
+                      "WHERE code=%s"
+                cursor.execute(sql, (competition,))
             self.connection.commit()
             return True
 
