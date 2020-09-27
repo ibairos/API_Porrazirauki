@@ -17,7 +17,7 @@ api.add_resource(endpoints.Leagues, "/leagues")
 api.add_resource(endpoints.Lineups, "/lineups/<string:league>/<string:competition>")
 api.add_resource(endpoints.Riders, "/riders/<string:competition>", "/riders/<string:league>/<string:competition>")
 api.add_resource(endpoints.Questions, "/questions/<string:competition>",
-                 "/questions/<string:league>/<string:competition>")
+                 "/questions/<string:competition>/<string:league>")
 api.add_resource(endpoints.Answers, "/answers/<string:league>/<string:competition>")
 api.add_resource(endpoints.Standings, "/standings/<string:league>/<string:competition>")
 api.add_resource(endpoints.Points, "/points/<string:competition>/<int:stage>")

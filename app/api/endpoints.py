@@ -345,15 +345,20 @@ class Riders(Resource):
 
 class Questions(Resource):
     @staticmethod
-    def get(league, competition):
+    def get(competition, league=None):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         database = Database()
         if auth_token is None or auth_token == "" or not database.valid_token(auth_token):
             return custom_return(403, "/questions", "GET")
-        if not database.user_in_league(auth_token, league) or database.competition_started(competition):
-            return custom_return(401, "/questions", "GET")
-        return json.dumps(database.get_questions(league, competition, auth_token))
+        if league is not None:
+            if not database.user_in_league(auth_token, league) or database.competition_started(competition):
+                return custom_return(401, "/questions", "GET")
+            return json.dumps(database.get_questions_and_answers(league, competition, auth_token))
+        else:
+            if not database.competition_started(competition):
+                return custom_return(401, "/questions", "GET")
+            return json.dumps(database.get_questions(competition))
 
     @staticmethod
     def post(competition):
@@ -384,13 +389,12 @@ class Questions(Resource):
         if not request.is_json:
             return custom_return(400, "/questions", "POST")
         try:
-            question_id = request.json['question_id']
-            answer = request.json['answer']
+            questions_and_answers = request.json['questions_and_answers']
         except KeyError:
             return custom_return(400, "/questions", "POST")
         if not database.admin_user(auth_token):
             return custom_return(403, "/questions", "POST")
-        if database.put_questions(competition, question_id, answer):
+        if database.put_questions(competition, questions_and_answers):
             return custom_return(200, "/questions", "POST")
         return custom_return(400, "/questions", "POST")
 
