@@ -383,7 +383,15 @@ class Database(object):
             self.connection.commit()
             return True
 
-    def get_questions(self, league, competition, token):
+    def get_questions(self, competition):
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id, question, answer_1, answer_2, answer_3, state FROM questions " \
+                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+                  "ORDER BY id ASC"
+            cursor.execute(sql, (competition,))
+            return cursor.fetchall()
+
+    def get_questions_and_answers(self, league, competition, token):
         with self.connection.cursor() as cursor:
             response = {}
             sql = "SELECT id, question, answer_1, answer_2, answer_3, state FROM questions " \
@@ -410,12 +418,13 @@ class Database(object):
             self.connection.commit()
             return True
 
-    def put_questions(self, competition, question_id, answer):
+    def put_questions(self, competition, questions_and_answers):
         with self.connection.cursor() as cursor:
-            sql = "UPDATE questions " \
-                  "SET answer=%s, state='answered' " \
-                  "WHERE id=%s"
-            cursor.execute(sql, (competition, answer, question_id))
+            for q_and_a in questions_and_answers:
+                sql = "UPDATE questions " \
+                      "SET answer=%s, state='answered' " \
+                      "WHERE id=%s"
+                cursor.execute(sql, (competition, q_and_a['answer'], q_and_a['question_id']))
             self.connection.commit()
             return True
 
