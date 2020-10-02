@@ -14,7 +14,8 @@ api.add_resource(endpoints.LogOut, "/auth/logout")
 api.add_resource(endpoints.Competitions, "/competitions")
 api.add_resource(endpoints.Memberships, "/memberships")
 api.add_resource(endpoints.Leagues, "/leagues")
-api.add_resource(endpoints.Lineups, "/lineups/<string:league>/<string:competition>")
+api.add_resource(endpoints.Lineups, "/lineups/<string:league>/<string:competition>",
+                 "/lineups/<string:league>/<string:competition>/<string:stage>")
 api.add_resource(endpoints.Riders, "/riders/<string:competition>", "/riders/<string:league>/<string:competition>")
 api.add_resource(endpoints.Questions, "/questions/<string:competition>",
                  "/questions/<string:competition>/<string:league>")
