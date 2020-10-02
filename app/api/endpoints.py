@@ -270,7 +270,7 @@ class Leagues(Resource):
 
 class Lineups(Resource):
     @staticmethod
-    def get(league, competition):
+    def get(league, competition, stage=None):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         database = Database()
@@ -279,7 +279,8 @@ class Lineups(Resource):
         if not database.user_in_league(auth_token, league) or not database.competition_started(competition):
             return custom_return(401, "/lineups", "GET")
         response = dict()
-        response['lineups'] = database.get_lineups(league, competition)
+        response['lineups'] = database.get_lineups(league, competition) if stage is None \
+            else database.get_lineups_by_stage(league, competition, stage)
         return json.dumps(response)
 
     @staticmethod
