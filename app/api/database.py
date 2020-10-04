@@ -91,7 +91,7 @@ class Database(object):
 
     def get_competitions(self):
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code, last_index, name_eus, tropela_url, last_stage " \
+            sql = "SELECT name, year, state, code, last_index, name_eus, tropela_url, last_stage, updating " \
                   "FROM competitions " \
                   "ORDER BY id DESC"
             cursor.execute(sql)
@@ -580,13 +580,18 @@ class Database(object):
 
             return True
 
-    def add_points_scraper(self, competition_code):
+    def add_points_scraper(self, competition_code: str):
         competition = None
         for comp in self.get_competitions():
             if comp['code'] == competition_code:
                 competition = comp
                 break
-        scraper = Scraper()
+        self.set_updating_scraper(competition_code, True)
+        try:
+            scraper = Scraper()
+        except:
+            self.set_updating_scraper(competition_code, False)
+            return
         points = scraper.get_points(competition['tropela_url'], competition['last_index'])
 
         self.logger.info("{}".format(points))
@@ -607,10 +612,18 @@ class Database(object):
         else:
             stage = last_stage + 1
 
-        if self.save_points(competition_code, stage, points):
-            return True
-        else:
-            return False
+        self.save_points(competition_code, stage, points)
+        self.set_updating_scraper(competition_code, False)
+        return
+
+    def set_updating_scraper(self, competition: str, updating: bool):
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE competitions " \
+                  "SET updating=%s " \
+                  "WHERE code=%s"
+            cursor.execute(sql, (updating, competition))
+            self.connection.commit()
+            return
 
     def get_points(self, competition):
         with self.connection.cursor() as cursor:

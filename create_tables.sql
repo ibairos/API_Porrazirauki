@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS competitions (
   state VARCHAR(20),
   code VARCHAR(30),
   name_eus VARCHAR(100),
-  tropela_url VARCHAR(500)
+  tropela_url VARCHAR(500),
+  updating BOOLEAN
 );
 
 CREATE TABLE IF NOT EXISTS leagues (
