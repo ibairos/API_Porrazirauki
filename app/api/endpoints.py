@@ -139,6 +139,7 @@ class Competitions(Resource):
         new_competition = dict()
         try:
             new_competition['name'] = request.json['name']
+            new_competition['name_eus'] = request.json['name_eus']
             new_competition['year'] = request.json['year']
             new_competition['state'] = request.json['state']
             new_competition['code'] = request.json['code']

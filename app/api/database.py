@@ -130,11 +130,14 @@ class Database(object):
             if result is not None:
                 return False
             sql = "INSERT INTO competitions " \
-                  "(name, year, state, code) " \
+                  "(name, year, state, code, name_eus) " \
                   "VALUES " \
-                  "(%s, %s, %s, %s)"
+                  "(%s, %s, %s, %s, %s)"
             cursor.execute(sql, (
-                new_competition['name'], new_competition['year'], new_competition['state'], new_competition['code']))
+                new_competition['name'], new_competition['year'],
+                new_competition['state'], new_competition['code'],
+                new_competition['name_eus']
+            ))
             self.connection.commit()
             return True
 
