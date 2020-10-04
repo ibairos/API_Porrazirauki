@@ -527,7 +527,8 @@ class Database(object):
                       "(SELECT id FROM riders WHERE name=%s AND " \
                       "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
                       "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
-                cursor.execute(sql, (point['name'], competition, competition, stage, point['points']))
+                cursor.execute(sql, (self.remove_special_chars(point['name']), competition, competition, stage,
+                                     point['points']))
             if combativity_rider != '':
                 sql = "INSERT INTO points " \
                       "(rider_id, competition_id, stage, points) " \
@@ -535,7 +536,7 @@ class Database(object):
                       "(SELECT id FROM riders WHERE name=%s AND " \
                       "competition_id = (SELECT id FROM competitions WHERE code=%s)), " \
                       "(SELECT id FROM competitions WHERE code=%s), %s, %s)"
-                cursor.execute(sql, (combativity_rider, competition, competition, stage, 25))
+                cursor.execute(sql, (self.remove_special_chars(combativity_rider), competition, competition, stage, 25))
             if points is not None and len(points) > 0:
                 sql = "UPDATE competitions " \
                       "SET last_index=last_index + 1 " \
@@ -594,6 +595,8 @@ class Database(object):
             return False
 
         last_stage = self.get_last_stage(competition_code)
+
+        self.logger.info("Last stage: %s" % last_stage)
 
         if last_stage == -1:
             stage = 1
@@ -657,3 +660,9 @@ class Database(object):
                 return 0
             else:
                 return 21
+
+    @staticmethod
+    def remove_special_chars(original: str) -> str:
+        special_chars = "ýãńòøöîšüçčžłëäņáàéèíìóòúù"
+        replace_chars = "yanoooisucczleanaaeeiioouu"
+        return original.translate(str.maketrans(special_chars, replace_chars))
