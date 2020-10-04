@@ -25,7 +25,6 @@ class Scraper(object):
         prefs = {"profile.managed_default_content_settings.images": 2}
         chrome_options.add_experimental_option("prefs", prefs)
         driver = webdriver.Chrome(chrome_options=chrome_options)
-        # driver = webdriver.Chrome()
         driver.implicitly_wait(30)
         driver.maximize_window()
 
@@ -42,7 +41,6 @@ class Scraper(object):
             item['name'] = surname_name[1].strip() + " " + surname_name[0].strip()
             item['points'] = int(child.find_element_by_class_name("text-nowrap").find_element_by_xpath(".//samp").text)
             riders_and_points.append(item)
-            print(json.dumps(item))
 
         driver.close()
 

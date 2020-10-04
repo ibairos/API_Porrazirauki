@@ -6,6 +6,8 @@ from flask_restful import Resource, reqparse
 from app.api.database import Database
 from app.api.utils import custom_return
 from app.logger import Logger
+import threading
+
 
 # Request parser
 parser = reqparse.RequestParser()
@@ -499,9 +501,11 @@ class Update(Resource):
         database = Database()
         if auth_token is None or auth_token == "" or not database.admin_user(auth_token):
             return custom_return(403, "/update", "GET")
-        if database.add_points_scraper(competition):
-            return custom_return(200, "/update", "GET")
-        return custom_return(400, "/update", "GET")
+
+        threading.Thread(name='scraper_%s' % competition, target=database.add_points_scraper,
+                         kwargs={"competition_code": competition}).start()
+
+        return custom_return(200, "/update", "GET")
 
 
 class Stats(Resource):
