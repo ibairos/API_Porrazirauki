@@ -592,14 +592,15 @@ class Database(object):
         self.set_updating_scraper(competition_code, True)
         try:
             scraper = Scraper()
+            points = scraper.get_points(competition['tropela_url'], competition['last_index'])
         except:
             self.set_updating_scraper(competition_code, False)
             return
-        points = scraper.get_points(competition['tropela_url'], competition['last_index'])
 
         self.logger.info("{}".format(points))
 
         if points is None or len(points) == 0:
+            self.set_updating_scraper(competition_code, False)
             return False
 
         last_stage = self.get_last_stage(competition_code)
