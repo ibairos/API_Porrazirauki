@@ -371,8 +371,26 @@ class Database(object):
 
     def get_rider_stats(self, competition):
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, team, value, points FROM riders " \
-                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+            sql = "SELECT " \
+                  " riders.id as riderid, " \
+                  " competition_id as comp_id, " \
+                  " name, " \
+                  " team, " \
+                  " value, " \
+                  " points, " \
+                  " CAST((" \
+                  "     (SELECT COUNT(*) " \
+                  "     FROM riders JOIN lineups " \
+                  "     ON riders.id = lineups.rider_id " \
+                  "     WHERE riders.id = riderid) " \
+                  "     / " \
+                  "     (SELECT COUNT(*)/12 " \
+                  "     FROM users JOIN lineups " \
+                  "     ON users.id = lineups.user_id " \
+                  "     WHERE competition_id = comp_id) * 100 " \
+                  " ) AS FLOAT) as percentage " \
+                  "FROM riders " \
+                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
                   "ORDER BY id ASC"
             cursor.execute(sql, (competition,))
             return cursor.fetchall()
