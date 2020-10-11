@@ -5,7 +5,7 @@ import sys
 class Logger(object):
 
     def __init__(self):
-        logging.basicConfig(filename='/home/ubuntu/API_Porrazirauki/PZ.log',
+        logging.basicConfig(filename='/var/www/API_Porrazirauki/logger.log',
                             filemode='a',
                             format='%(asctime)s - %(levelname)s - %(message)s',
                             level=logging.DEBUG)
