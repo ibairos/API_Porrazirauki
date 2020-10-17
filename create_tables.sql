@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS riders (
   team VARCHAR(40),
   value FLOAT,
   points INT,
+  ideal BOOLEAN,
   FOREIGN KEY (competition_id) REFERENCES competitions (id)
 );
 

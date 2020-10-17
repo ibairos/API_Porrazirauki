@@ -35,7 +35,7 @@ class Scraper(object):
 
         table = driver.find_element_by_class_name("table-sm")
 
-        self.__logger.info("{}".format(table.get_attribute('innerHTML')))
+        # self.__logger.info("{}".format(table.get_attribute('innerHTML')))
 
         riders_and_points = list()
 
