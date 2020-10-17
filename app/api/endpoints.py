@@ -4,6 +4,7 @@ from flask import request
 from flask_restful import Resource, reqparse
 
 from app.api.database import Database
+from app.api.stats import get_ideal_team
 from app.api.utils import custom_return
 from app.logger import Logger
 import threading
@@ -325,7 +326,7 @@ class Riders(Resource):
             return custom_return(403, "/riders", "GET")
         if not database.user_in_league(auth_token, league) or database.competition_started(competition):
             return custom_return(401, "/riders", "GET")
-        return json.dumps(database.get_riders(league, competition, auth_token))
+        return json.dumps(database.get_riders_by_league(league, competition, auth_token))
 
     @staticmethod
     def post(competition):
@@ -491,7 +492,8 @@ class Update(Resource):
         database = Database()
         if auth_token is None or auth_token == "" or not database.admin_user(auth_token):
             return custom_return(403, "/update", "GET")
-        if database.update_points(competition):
+        if database.update_points(competition) \
+                and database.set_ideal_team(competition, get_ideal_team(database.get_riders(competition))):
             return custom_return(200, "/update", "GET")
         return custom_return(400, "/update", "GET")
 

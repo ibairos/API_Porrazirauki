@@ -2,6 +2,7 @@ from flask_restful import Api
 
 from app import app_instance
 from app.api import endpoints
+from app.api.stats import Ideal
 
 api = Api(app_instance)
 
@@ -25,3 +26,4 @@ api.add_resource(endpoints.Points, "/points/<string:competition>/<int:stage>")
 api.add_resource(endpoints.Update, "/update/<string:competition>")
 api.add_resource(endpoints.Default, "/default")
 api.add_resource(endpoints.Stats, "/stats/<string:competition>")
+api.add_resource(Ideal, "/ideal/<string:competition>")

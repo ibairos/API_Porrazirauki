@@ -282,7 +282,7 @@ class Database(object):
 
     def get_lineups(self, league, competition):
         with self.connection.cursor() as cursor:
-            sql = "SELECT users.id, users.name, riders.name AS rider_name, riders.team, riders.value, riders.points " \
+            sql = "SELECT users.id, users.name, riders.name AS rider_name, riders.team, riders.value, riders.points, riders.ideal as ideal " \
                   "FROM users " \
                   "JOIN riders JOIN lineups ON (lineups.user_id = users.id AND lineups.rider_id = riders.id) " \
                   "WHERE lineups.league_id IN (SELECT id FROM leagues WHERE name=%s) " \
@@ -350,7 +350,16 @@ class Database(object):
             self.connection.commit()
             return True
 
-    def get_riders(self, league, competition, token):
+    def get_riders(self, competition):
+        with self.connection.cursor() as cursor:
+            sql = "SELECT name, team, value, points, ideal FROM riders " \
+                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+                  "ORDER BY points DESC"
+            cursor.execute(sql, (competition,))
+            response = cursor.fetchall()
+            return response
+
+    def get_riders_by_league(self, league, competition, token):
         with self.connection.cursor() as cursor:
             response = {}
             sql = "SELECT id, name, team, value FROM riders " \
@@ -378,6 +387,7 @@ class Database(object):
                   " team, " \
                   " value, " \
                   " points, " \
+                  " ideal, " \
                   " CAST((" \
                   "     (SELECT COUNT(*) " \
                   "     FROM riders JOIN lineups " \
@@ -695,6 +705,27 @@ class Database(object):
                 return 0
             else:
                 return 21
+
+    def set_ideal_team(self, competition: str, riders: list):
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE " \
+                  " riders " \
+                  "SET " \
+                  " ideal=0 " \
+                  "WHERE " \
+                  " competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+            cursor.execute(sql, (competition,))
+            for rider in riders:
+                sql = "UPDATE " \
+                      " riders " \
+                      "SET" \
+                      " ideal=1 " \
+                      "WHERE " \
+                      " name = %s " \
+                      " AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+                cursor.execute(sql, (rider['name'], competition))
+            self.connection.commit()
+            return
 
     @staticmethod
     def remove_special_chars(original: str) -> str:
