@@ -2,17 +2,17 @@ import json
 
 from flask_restful import Resource, reqparse
 
-from app.api.database import Database
-from app.api.stats.ideal_team import get_ideal_team
-from app.api.utils import custom_return
-from app.logger import Logger
+from app.database import Database
+from app.utils import get_ideal_team
+from app.utils import custom_return
+from app.utils.logger import Logger
 
 # Request parser
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
 
 # Logger
-logger = Logger()
+logger = Logger('Stats')
 
 
 class Ideal(Resource):

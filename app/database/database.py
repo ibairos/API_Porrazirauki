@@ -4,13 +4,11 @@ from operator import itemgetter
 import pymysql
 from deprecated import deprecated
 
-from app.api.scraper import Scraper
-from app.logger import Logger
+from app.utils import get_points_scraper, Logger
 
 
 class Database(object):
     def __init__(self):
-        self.logger = Logger()
         self.connection = self.get_db_connection()
 
     @staticmethod
@@ -319,7 +317,7 @@ class Database(object):
                                          points])
             return result
 
-    def save_lineups(self, token, league, competition, lineups):
+    def save_lineups(self, logger: Logger, token, league, competition, lineups):
         with self.connection.cursor() as cursor:
             budget = 0
             for lineup in lineups:
@@ -329,13 +327,13 @@ class Database(object):
                 if result is not None:
                     budget += result['value']
                 else:
-                    self.logger.debug("Rider not found. ID = " + str(lineup['id']))
+                    logger.debug("Rider not found. ID = " + str(lineup['id']))
                     return False
             if budget >= 150.1:
-                self.logger.debug("Budget exceeded: " + str(budget))
+                logger.debug("Budget exceeded: " + str(budget))
                 return False
             elif len(lineups) != 12:
-                self.logger.debug("Wrong number of riders: " + str(len(lineups)))
+                logger.debug("Wrong number of riders: " + str(len(lineups)))
                 return False
             sql = "DELETE FROM lineups WHERE " \
                   "user_id IN (SELECT id FROM users WHERE token=%s) AND " \
@@ -611,7 +609,7 @@ class Database(object):
 
             return True
 
-    def add_points_scraper(self, competition_code: str):
+    def add_points_scraper(self, logger: Logger, competition_code: str):
         competition = None
         for comp in self.get_competitions():
             if comp['code'] == competition_code:
@@ -619,13 +617,12 @@ class Database(object):
                 break
         self.set_updating_scraper(competition_code, True)
         try:
-            scraper = Scraper()
-            points = scraper.get_points(competition['tropela_url'], competition['last_index'])
+            points = get_points_scraper(competition['tropela_url'], competition['last_index'])
         except:
             self.set_updating_scraper(competition_code, False)
             return
 
-        self.logger.info("{}".format(points))
+        logger.info("{}".format(points))
 
         if points is None or len(points) == 0:
             self.set_updating_scraper(competition_code, False)
@@ -633,7 +630,7 @@ class Database(object):
 
         last_stage = self.get_last_stage(competition_code)
 
-        self.logger.info("Last stage: %s" % last_stage)
+        logger.info("Last stage: %s" % last_stage)
 
         if last_stage == -1:
             stage = 1

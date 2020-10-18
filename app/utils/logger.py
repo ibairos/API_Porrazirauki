@@ -1,16 +1,18 @@
 import logging
+import os
 import sys
+
+from app import app_instance
 
 
 class Logger(object):
-
-    def __init__(self):
-        logging.basicConfig(filename='/var/www/API_Porrazirauki/logger.log',
+    def __init__(self, name='PZ'):
+        logging.basicConfig(filename=os.path.join(app_instance.config['HOME_FOLDER'], 'logger.log'),
                             filemode='a',
-                            format='%(asctime)s - %(levelname)s - %(message)s',
+                            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
                             level=logging.DEBUG)
         # create logger
-        self.__logger = logging.getLogger('PorraZirauki')
+        self.__logger = logging.getLogger(name)
         self.__logger.setLevel(logging.DEBUG)
 
         # create console handler and add to logger (STDOUT)
