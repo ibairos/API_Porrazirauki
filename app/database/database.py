@@ -610,6 +610,7 @@ class Database(object):
             return True
 
     def add_points_scraper(self, logger: Logger, competition_code: str):
+        logger.info("Updating points with scraper for competition: {}".format(competition_code))
         competition = None
         for comp in self.get_competitions():
             if comp['code'] == competition_code:
@@ -617,7 +618,7 @@ class Database(object):
                 break
         self.set_updating_scraper(competition_code, True)
         try:
-            points = get_points_scraper(competition['tropela_url'], competition['last_index'])
+            points = get_points_scraper(logger, competition['tropela_url'], competition['last_index'])
         except:
             self.set_updating_scraper(competition_code, False)
             return

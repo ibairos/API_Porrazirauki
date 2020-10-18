@@ -9,7 +9,7 @@ class Logger(object):
     def __init__(self, name='PZ'):
         logging.basicConfig(filename=os.path.join(app_instance.config['HOME_FOLDER'], 'logger.log'),
                             filemode='a',
-                            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+                            format='%(asctime)s - %(levelname)s - %(message)s',
                             level=logging.DEBUG)
         # create logger
         self.__logger = logging.getLogger(name)

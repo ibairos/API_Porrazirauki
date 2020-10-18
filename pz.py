@@ -9,4 +9,4 @@ load_dotenv(os.path.join(project_folder, '.env'))
 
 
 if __name__ == "__main__":
-    app_instance.run(debug=False, port='5000', host='0.0.0.0', threaded=True)
+    app_instance.run(debug=True, port='5000', host='0.0.0.0', threaded=True)
