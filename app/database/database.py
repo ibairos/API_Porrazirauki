@@ -619,8 +619,9 @@ class Database(object):
         self.set_updating_scraper(competition_code, True)
         try:
             points = get_points_scraper(logger, competition['tropela_url'], competition['last_index'])
-        except:
+        except Exception as e:
             self.set_updating_scraper(competition_code, False)
+            logger.error("Error updating the points with the scraper", e)
             return
 
         logger.info("{}".format(points))

@@ -30,19 +30,15 @@ def get_points_scraper(logger: Logger, url: str, prev_index: int) -> list:
 
     table = driver.find_element_by_class_name("table-sm")
 
-    # self.__logger.info("{}".format(table.get_attribute('innerHTML')))
-
-    riders_and_points = list()
-
-    for child in table.find_elements_by_xpath(".//tr"):
-        item = dict()
-        surname_name = child.find_element_by_class_name("m-0").text.split(",")
-        item['name'] = surname_name[1].strip() + " " + surname_name[0].strip()
-        item['points'] = int(child.find_element_by_class_name("text-nowrap").find_element_by_xpath(".//samp").text)
-        riders_and_points.append(item)
-        logger.debug("{}".format(item))
+    html_code = table.get_attribute('innerHTML')
 
     driver.close()
+
+    riders_and_points = [{"name": name_split[1] + " " + name_split[0], "points": points}
+                         for (name_split, points) in
+                         [(item.split("</label>")[0].split(", "), int(item.split("<samp>")[1].split("</samp>")[0]))
+                          for item in [row.split('class="m-0">')[1]
+                                       for row in str(html_code).split("<tr")[1:]]]]
 
     logger.info("Closed driver...")
 
