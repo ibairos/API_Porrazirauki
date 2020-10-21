@@ -34,7 +34,7 @@ def get_points_scraper(logger: Logger, url: str, prev_index: int) -> list:
 
     driver.close()
 
-    riders_and_points = [{"name": name_split[1] + " " + name_split[0], "points": points}
+    riders_and_points = [{"name": name_split[1].strip() + " " + name_split[0].strip(), "points": points}
                          for (name_split, points) in
                          [(item.split("</label>")[0].split(", "), int(item.split("<samp>")[1].split("</samp>")[0]))
                           for item in [row.split('class="m-0">')[1]
