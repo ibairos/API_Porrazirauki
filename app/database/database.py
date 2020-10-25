@@ -478,9 +478,12 @@ class Database(object):
         with self.connection.cursor() as cursor:
             for q_and_a in questions_and_answers:
                 sql = "UPDATE questions " \
-                      "SET answer=%s, state='answered' " \
-                      "WHERE id=%s"
-                cursor.execute(sql, (competition, q_and_a['answer'], q_and_a['question_id']))
+                      "SET " \
+                      " answer=%s, state='answered' " \
+                      "WHERE " \
+                      " id=%s" \
+                      " AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+                cursor.execute(sql, (q_and_a['answer'], q_and_a['question_id'], competition))
             self.connection.commit()
             return True
 
