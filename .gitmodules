@@ -1,0 +1,3 @@
+[submodule "external/pcs-utils"]
+	path = external/pcs-utils
+	url = https://github.com/ibairos/pcs-utils.git
