@@ -10,86 +10,119 @@ CREATE TABLE IF NOT EXISTS users (
   sign_in_date VARCHAR(50)
 );
 
-CREATE TABLE IF NOT EXISTS competitions (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(30),
-  year INT,
-  state VARCHAR(20),
-  code VARCHAR(30),
-  name_eus VARCHAR(100),
-  tropela_url VARCHAR(500),
-  updating BOOLEAN
-);
-
 CREATE TABLE IF NOT EXISTS leagues (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(40),
+  private BOOLEAN,
   creation_date VARCHAR(40),
   last_sign_in_date VARCHAR(40)
+);
+
+CREATE TABLE IF NOT EXISTS user_memberships (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT,
+  league_id INT,
+  FOREIGN KEY (user_id) REFERENCES users (id),
+  FOREIGN KEY (league_id) REFERENCES leagues (id)
+);
+
+CREATE TABLE IF NOT EXISTS competitions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100),
+  year INT,
+  state VARCHAR(20),
+  code VARCHAR(30),
+  number_of_stages INT,
+  short_name VARCHAR(50),
+  last_stage INT,
+  updating BOOLEAN
 );
 
 CREATE TABLE IF NOT EXISTS questions (
   id INT PRIMARY KEY AUTO_INCREMENT,
   competition_id INT,
   question VARCHAR(100),
-  answer_1 VARCHAR(100),
-  answer_2 VARCHAR(100),
-  answer_3 VARCHAR(100),
   state VARCHAR(20),
-  answer INT,
-  FOREIGN KEY (competition_id) REFERENCES competitions (id)
-);
-
-CREATE TABLE IF NOT EXISTS riders (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  competition_id INT,
-  name VARCHAR(40),
-  team VARCHAR(40),
-  value FLOAT,
-  points INT,
-  ideal BOOLEAN,
-  FOREIGN KEY (competition_id) REFERENCES competitions (id)
-);
-
-CREATE TABLE IF NOT EXISTS memberships (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  user_id INT,
-  league_id INT,
-  FOREIGN KEY (user_id) REFERENCES users (id),
-  FOREIGN KEY (league_id) REFERENCES leagues (id)
-);
-
-CREATE TABLE IF NOT EXISTS points (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  rider_id INT,
-  competition_id INT,
-  stage INT,
-  points INT,
-  FOREIGN KEY (rider_id) REFERENCES riders (id),
+  answer_id INT,
   FOREIGN KEY (competition_id) REFERENCES competitions (id)
 );
 
 CREATE TABLE IF NOT EXISTS answers (
   id INT PRIMARY KEY AUTO_INCREMENT,
+  question_id INT,
+  answer VARCHAR(100),
+  FOREIGN KEY (question_id) REFERENCES questions (id)
+);
+
+CREATE TABLE IF NOT EXISTS questions_poll (
+  id INT PRIMARY KEY AUTO_INCREMENT,
   user_id INT,
   question_id INT,
-  competition_id INT,
   league_id INT,
   answer INT,
   FOREIGN KEY (user_id) REFERENCES users (id),
   FOREIGN KEY (question_id) REFERENCES questions (id),
-  FOREIGN KEY (competition_id) REFERENCES competitions (id),
   FOREIGN KEY (league_id) REFERENCES leagues (id)
 );
 
-CREATE TABLE IF NOT EXISTS lineups (
+CREATE TABLE IF NOT EXISTS rider_names (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(50)
+);
+
+CREATE TABLE IF NOT EXISTS riders (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  rider_name_id INT,
+  country VARCHAR(50),
+  FOREIGN KEY (rider_name_id) REFERENCES rider_names (id)
+);
+
+CREATE TABLE IF NOT EXISTS rider_name_synonyms (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  synonym VARCHAR(50),
+  preferred_name_id INT,
+  FOREIGN KEY (preferred_name_id) REFERENCES rider_names (id)
+);
+
+CREATE TABLE IF NOT EXISTS teams (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(40)
+);
+
+CREATE TABLE IF NOT EXISTS rider_memberships (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  rider_id INT,
+  team_id INT,
+  year INT,
+  FOREIGN KEY (rider_id) REFERENCES riders (id),
+  FOREIGN KEY (team_id) REFERENCES teams (id)
+);
+
+CREATE TABLE IF NOT EXISTS rider_inscriptions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  rider_membership_id INT,
+  competition_id INT,
+  value FLOAT,
+  points INT,
+  ideal BOOLEAN,
+  FOREIGN KEY (rider_membership_id) REFERENCES rider_memberships (id),
+  FOREIGN KEY (competition_id) REFERENCES competitions (id)
+);
+
+CREATE TABLE IF NOT EXISTS points (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  rider_inscription_id INT,
+  stage INT,
+  points INT,
+  FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)
+);
+
+CREATE TABLE IF NOT EXISTS riders_poll (
   id INT PRIMARY KEY AUTO_INCREMENT,
   user_id INT,
-  rider_id INT,
-  competition_id INT,
   league_id INT,
+  rider_inscription_id INT,
   FOREIGN KEY (user_id) REFERENCES users (id),
-  FOREIGN KEY (rider_id) REFERENCES riders (id),
-  FOREIGN KEY (competition_id) REFERENCES competitions (id),
-  FOREIGN KEY (league_id) REFERENCES leagues (id)
+  FOREIGN KEY (league_id) REFERENCES leagues (id),
+  FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)
 );
