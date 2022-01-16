@@ -20,10 +20,10 @@ class RidersPollRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT DISTINCT users.name as username, users.id as user_id " \
                   "FROM users JOIN user_memberships " \
-                  "ON (users.id = user_memberships.user_id AND users.id = riders_poll.user_id) " \
+                  "ON (users.id=user_memberships.user_id AND users.id=riders_poll.user_id) " \
                   "WHERE " \
-                  "  user_memberships.league_id = %s " \
-                  "  AND users.id IN (SELECT user_id FROM riders_poll WHERE competition_id IN (SELECT id FROM competitions WHERE code = %s))"
+                  "  user_memberships.league_id=%s " \
+                  "  AND users.id IN (SELECT user_id FROM riders_poll WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s))"
             cursor.execute(sql, (league_id, competition_code))
             return cursor.fetchall()
 
@@ -53,8 +53,8 @@ class RidersPollRepository(object):
                       "  (" \
                       "    SELECT rider_inscriptions.id FROM riders JOIN rider_memberships JOIN rider_inscriptions " \
                       "    ON (" \
-                      "      riders.id = rider_memberships.rider_id " \
-                      "      AND rider_inscriptions.rider_membership_id = rider_memberships.id" \
+                      "      riders.id=rider_memberships.rider_id " \
+                      "      AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
                       "    ) " \
                       "    WHERE riders.id=%s AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
                       "  )" \
@@ -69,15 +69,15 @@ class RidersPollRepository(object):
                   "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id " \
                   "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions JOIN riders_poll " \
                   "ON (" \
-                  "  riders.rider_name_id = rider_names.id " \
-                  "  AND riders.id = rider_memberships.rider_id " \
-                  "  AND rider_memberships.team_id = teams.id " \
-                  "  AND rider_inscriptions.rider_membership_id = rider_memberships.id " \
-                  "  AND riders_poll.rider_inscription_id = rider_inscriptions.id " \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
+                  "  AND riders_poll.rider_inscription_id=rider_inscriptions.id " \
                   ") " \
                   "WHERE " \
                   "  rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
-                  "  AND riders_poll.user_id = %s " \
+                  "  AND riders_poll.user_id=%s " \
                   "ORDER BY rider_inscriptions.value DESC"
             cursor.execute(sql, (competition_code, user_id))
             return list(map(lambda c: Rider.from_db_object(c), cursor.fetchall()))
@@ -90,7 +90,7 @@ class RidersPollRepository(object):
 
     def fetch_rider_points_by_stage(self, rider_inscription_id: int, stage: int):
         with self.connection.cursor() as cursor:
-            sql = "SELECT points FROM points WHERE rider_inscription_id = %s AND stage = %s"
+            sql = "SELECT points FROM points WHERE rider_inscription_id=%s AND stage = %s"
             cursor.execute(sql, (rider_inscription_id, stage))
             return sum(map(lambda p: int(p["points"]), cursor.fetchall()))
 
