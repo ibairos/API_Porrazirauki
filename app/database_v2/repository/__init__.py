@@ -1,0 +1,2 @@
+from .auth_repository import AuthRepository
+from .competition_repository import CompetitionRepository

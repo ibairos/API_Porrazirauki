@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS competitions (
   number_of_stages INT,
   short_name VARCHAR(50),
   last_stage INT,
-  updating BOOLEAN
+  updating BOOLEAN,
+  logo_url VARCHAR(200)
 );
 
 CREATE TABLE IF NOT EXISTS questions (
