@@ -1,0 +1,38 @@
+import json
+
+from flask_restful import Resource, reqparse
+
+from app.database_v2.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
+    LeagueNotFoundException, UserNotInLeagueException
+from app.database_v2.repository import RiderRepository
+from app.endpoints_v2.endpoint_utils import EndpointUtils
+
+# Request parser
+parser = reqparse.RequestParser()
+parser.add_argument('x-auth-token', location='headers')
+
+
+class Riders(Resource):
+    def __init__(self):
+        self.db = RiderRepository()
+        self.utils = EndpointUtils()
+
+    def get(self, competition_code: str, league_id: int):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        try:
+            self.utils.assert_logged_in(auth_token)
+            self.utils.assert_competition_exists(competition_code)
+            self.utils.assert_user_in_league(auth_token, league_id)
+        except UserNotLoggedInException as e:
+            return e.to_api_output()
+        except CompetitionDoesNotExistException as e:
+            return e.to_api_output()
+        except LeagueNotFoundException as e:
+            return e.to_api_output()
+        except UserNotInLeagueException as e:
+            return e.to_api_output()
+
+        riders = self.db.get_riders_by_competition_and_user(auth_token, competition_code)
+        external_riders = list(map(lambda c: c.get_external_model(), riders))
+        return self.utils.success_response(json.dumps(external_riders))

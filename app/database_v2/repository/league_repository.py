@@ -39,6 +39,8 @@ class LeagueRepository(object):
 
     def user_in_league(self, token: str, league_id: int) -> bool:
         with self.connection.cursor() as cursor:
+            if not self.league_exists(league_id):
+                raise LeagueNotFoundException()
             sql = "SELECT id " \
                   "FROM memberships " \
                   "WHERE " \
