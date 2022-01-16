@@ -60,11 +60,11 @@ CREATE TABLE IF NOT EXISTS questions_poll (
   id INT PRIMARY KEY AUTO_INCREMENT,
   user_id INT,
   question_id INT,
-  league_id INT,
+  competition_id INT,
   answer INT,
   FOREIGN KEY (user_id) REFERENCES users (id),
   FOREIGN KEY (question_id) REFERENCES questions (id),
-  FOREIGN KEY (league_id) REFERENCES leagues (id)
+  FOREIGN KEY (competition_id) REFERENCES competitions (id)
 );
 
 CREATE TABLE IF NOT EXISTS rider_names (
@@ -95,20 +95,19 @@ CREATE TABLE IF NOT EXISTS rider_memberships (
   id INT PRIMARY KEY AUTO_INCREMENT,
   rider_id INT,
   team_id INT,
-  year INT,
+  competition_id INT,
   FOREIGN KEY (rider_id) REFERENCES riders (id),
-  FOREIGN KEY (team_id) REFERENCES teams (id)
+  FOREIGN KEY (team_id) REFERENCES teams (id),
+  FOREIGN KEY (competition_id) REFERENCES competitions (id)
 );
 
 CREATE TABLE IF NOT EXISTS rider_inscriptions (
   id INT PRIMARY KEY AUTO_INCREMENT,
   rider_membership_id INT,
-  competition_id INT,
   value FLOAT,
   points INT,
   ideal BOOLEAN,
-  FOREIGN KEY (rider_membership_id) REFERENCES rider_memberships (id),
-  FOREIGN KEY (competition_id) REFERENCES competitions (id)
+  FOREIGN KEY (rider_membership_id) REFERENCES rider_memberships (id)
 );
 
 CREATE TABLE IF NOT EXISTS points (
@@ -122,9 +121,9 @@ CREATE TABLE IF NOT EXISTS points (
 CREATE TABLE IF NOT EXISTS riders_poll (
   id INT PRIMARY KEY AUTO_INCREMENT,
   user_id INT,
-  league_id INT,
+  competition_id INT,
   rider_inscription_id INT,
   FOREIGN KEY (user_id) REFERENCES users (id),
-  FOREIGN KEY (league_id) REFERENCES leagues (id),
+  FOREIGN KEY (competition_id) REFERENCES competitions (id),
   FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)
 );

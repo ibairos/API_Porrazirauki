@@ -1,12 +1,13 @@
-from app.database_v2.repository.auth_repository import AuthRepository
-from app.database_v2.repository.competition_repository import CompetitionRepository
-from app.database_v2.repository.exception.auth_exceptions import UserNotLoggedInException, UserNotAdminException
+from app.database_v2.repository import LeagueRepository, AuthRepository, CompetitionRepository
+from app.database_v2.repository.exception import UserNotInLeagueException, UserNotLoggedInException, \
+    UserNotAdminException
 
 
 class EndpointUtils(object):
     def __init__(self):
         self.auth_db = AuthRepository()
         self.comp_db = CompetitionRepository()
+        self.league_db = LeagueRepository()
 
     def assert_logged_in(self, token: str) -> None:
         self.assert_token_not_empty(token)
@@ -18,6 +19,13 @@ class EndpointUtils(object):
         if not self.auth_db.admin_user(token):
             raise UserNotAdminException()
 
+    def assert_competition_exists(self, competition_code: str) -> None:
+        self.comp_db.get_competition(competition_code)
+
+    def assert_user_in_league(self, token: str, league_id: int) -> None:
+        if not self.league_db.user_in_league(token, league_id):
+            raise UserNotInLeagueException()
+
     @staticmethod
     def assert_token_not_empty(token: str) -> None:
         if token is None or token == "":
@@ -28,8 +36,8 @@ class EndpointUtils(object):
         return "Bad request", 400
 
     @staticmethod
-    def success_response(response = "") -> tuple[str, int]:
+    def success_response(response="") -> tuple[str, int]:
         return response, 200
 
-    def competition_started(self, competition_code: str):
+    def competition_started(self, competition_code: str) -> bool:
         return self.comp_db.get_competition(competition_code).code is "STARTED"
