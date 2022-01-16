@@ -1,0 +1,2 @@
+from .auth_exceptions import UserExistsException
+from .competition_exceptions import CompetitionExistsException, CompetitionDoesNotExistException
