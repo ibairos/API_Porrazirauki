@@ -25,10 +25,10 @@ class RiderRepository(object):
                   "rider_inscriptions.ideal as ideal " \
                   "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
-                  "  riders.rider_name_id = rider_names.id " \
-                  "  AND riders.id = rider_memberships.rider_id " \
-                  "  AND rider_memberships.team_id = teams.id " \
-                  "  AND rider_inscriptions.rider_membership_id = rider_memberships.id" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
                   ") " \
                   "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
                   "ORDER BY rider_inscriptions.value DESC"
@@ -40,9 +40,9 @@ class RiderRepository(object):
             sql = "SELECT riders.id as id " \
                   "FROM riders JOIN riders_poll JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
-                  "  AND riders.id = rider_memberships.rider_id " \
-                  "  AND rider_inscriptions.rider_membership_id = rider_memberships.id " \
-                  "  AND riders_poll.rider_inscription_id = rider_inscriptions.id" \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
+                  "  AND riders_poll.rider_inscription_id=rider_inscriptions.id" \
                   ") " \
                   "WHERE " \
                   "  riders_poll.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
@@ -67,8 +67,8 @@ class RiderRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as id " \
                   "FROM riders JOIN rider_names " \
-                  "ON (riders.rider_name_id = rider_names.id) " \
-                  "WHERE rider_names.name = %s"
+                  "ON (riders.rider_name_id=rider_names.id) " \
+                  "WHERE rider_names.name=%s"
             cursor.execute(sql, (rider_name,))
             preferred_name_result = cursor.fetchone()
             if preferred_name_result is not None:
@@ -76,10 +76,10 @@ class RiderRepository(object):
             sql = "SELECT riders.id as id " \
                   "FROM riders JOIN rider_names JOIN rider_name_synonyms " \
                   "ON (" \
-                  "  riders.rider_name_id = rider_names.id " \
-                  "  AND rider_names.id = rider_name_synonyms.preferred_name_id" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND rider_names.id=rider_name_synonyms.preferred_name_id" \
                   ") " \
-                  "WHERE rider_name_synonyms.synonym = %s"
+                  "WHERE rider_name_synonyms.synonym=%s"
             cursor.execute(sql, (rider_name,))
             synonym_result = cursor.fetchone()
             if synonym_result is not None:

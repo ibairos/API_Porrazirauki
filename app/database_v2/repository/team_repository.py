@@ -17,7 +17,7 @@ class TeamRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT id " \
                   "FROM teams " \
-                  "WHERE name = %s"
+                  "WHERE name=%s"
             cursor.execute(sql, (team_name,))
             team = cursor.fetchone()
             if team is not None:
