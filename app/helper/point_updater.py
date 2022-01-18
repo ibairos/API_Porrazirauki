@@ -1,0 +1,84 @@
+from app.database_v2.repository import CompetitionRepository, RiderRepository, PCSRepository, PointRepository
+from app.database_v2.repository.exception import RiderNotFoundException
+from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
+from app.common import points_per_result
+
+
+class PointUpdater(object):
+    def __init__(self):
+        self.points_db = PointRepository()
+        self.results_db = PCSRepository()
+        self.comp_db = CompetitionRepository()
+        self.riders_db = RiderRepository()
+
+    def update(self, competition_code: str, stage: int) -> None:
+        competition: Competition = self.comp_db.get_competition(competition_code)
+        stage_type = self.get_stage_type(competition, stage)
+        if stage_type == StageType.NORMAL:
+            points = self.get_stage_points(competition, stage)
+        elif stage_type == StageType.LAST:
+            points = self.get_last_stage_points(competition, stage)
+        elif stage_type == StageType.GC:
+            points = self.get_gc_points(competition, stage)
+        elif stage_type == StageType.TTT:
+            points = []  # TODO implement this
+        else:
+            points = []
+        self.points_db.add_points(points, competition.code)
+
+    def get_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
+        stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
+                                                   points_per_result.STAGE_NORMAL)
+        stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
+                                                      points_per_result.STAGE_GC)
+        return [*stage_points, *stage_gc_points]
+
+    def get_last_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
+        stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
+                                                   points_per_result.STAGE_NORMAL)
+        return [*stage_points]
+
+    def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
+        final_gc_results = self.results_db.get_final_gc_results(competition)
+        final_gc_points = self.get_points_for_results(final_gc_results, stage, points_per_result.FINAL_GC)
+        final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
+                                                         points_per_result.FINAL_GREEN)
+        final_youth_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+                                                         points_per_result.FINAL_YOUTH)
+        final_kom_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+                                                       points_per_result.FINAL_KOM)
+        final_teams_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+                                                         points_per_result.FINAL_TEAMS)
+        final_first_basque_points = self.get_first_basque_points(final_gc_results)
+        return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
+                *final_teams_points, *final_first_basque_points]
+
+    def get_points_for_results(self, results: list[PCSRaceResult], stage: int, points: list[int]) -> list[PointsItem]:
+        return list(map(lambda r: self.get_points_item(r, stage, points), results))
+
+    def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
+        points: int = points[result.position + 1]
+        try:
+            rider_id = self.riders_db.get_rider_id_from_name(result.name)
+            return PointsItem(rider_id, stage, points)
+        except RiderNotFoundException:
+            print("Could not find rider by name " + result.name + " and points " + str(points))
+            # TODO log error and return result with failure for analysis and adding synonym
+            return PointsItem(-1, stage, points)
+
+    def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
+        for result in results:
+            rider_id: int = self.riders_db.get_rider_id_from_name(result.name)
+            rider: Rider = self.riders_db.get_rider_from_id(rider_id)
+            if rider.name == "XXXX":  # TODO implement check for basqueness
+                return [PointsItem(rider_id, -1, points_per_result.FINAL_FIRST_BASQUE[0])]
+        return []
+
+    @staticmethod
+    def get_stage_type(competition: Competition, stage: int) -> StageType:
+        if stage == -1:
+            return StageType.GC
+        elif stage == competition.number_of_stages:
+            return StageType.LAST
+        else:
+            return StageType.NORMAL

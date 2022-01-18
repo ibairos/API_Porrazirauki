@@ -7,3 +7,5 @@ from .all_lineups_item import AllLineupsItem
 from .pcs_team import PCSTeam
 from .pcs_rider import PCSRider
 from .pcs_race_result import PCSRaceResult
+from .points_item import PointsItem
+from .stage_type import StageType
