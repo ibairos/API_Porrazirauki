@@ -27,6 +27,9 @@ class Competition(object):
             "logoUrl": self.logo_url
         }
 
+    def get_pcs_competition_code(self) -> str:
+        return self.code.replace("_", "-")
+
     @staticmethod
     def from_db_object(db_object: dict) -> Competition:
         return Competition(db_object.get("name"), db_object.get("year"), db_object.get("state"), db_object.get("code"),

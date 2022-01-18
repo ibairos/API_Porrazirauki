@@ -4,3 +4,6 @@ from .league import League
 from .rider import Rider
 from .team import Team
 from .all_lineups_item import AllLineupsItem
+from .pcs_team import PCSTeam
+from .pcs_rider import PCSRider
+from .pcs_race_result import PCSRaceResult
