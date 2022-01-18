@@ -4,6 +4,7 @@ from app import app_instance
 from app.endpoints_v2.competitions import Competitions
 from app.endpoints_v2.leagues import Leagues, Memberships
 from app.endpoints_v2.lineups import Lineups
+from app.endpoints_v2.points import Points
 from app.endpoints_v2.riders import Riders
 
 api = Api(app_instance)
@@ -14,3 +15,4 @@ api.add_resource(Memberships, "/memberships")
 api.add_resource(Riders, "/riders/<string:competition_code>/<int:league_id>", "/riders/<string:competition_code>")
 api.add_resource(Lineups, "/lineups/<string:competition_code>/<int:league_id>",
                  "/lineups/<string:competition_code>/<int:league_id>/<int:stage>")
+api.add_resource(Points, "/points/<string:competition_code>/<int:stage>")

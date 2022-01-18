@@ -6,3 +6,4 @@ from .team_repository import TeamRepository
 from .rider_name_repository import RiderNameRepository
 from .riders_poll_repository import RidersPollRepository
 from .pcs_repository import PCSRepository
+from .point_repository import PointRepository

@@ -86,6 +86,26 @@ class RiderRepository(object):
                 return synonym_result["id"]
             raise RiderNotFoundException()
 
+    def get_rider_from_id(self, rider_id: int) -> Rider:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
+                  "rider_inscriptions.ideal as ideal " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
+                  "ON (" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
+                  ") " \
+                  "WHERE riders.id=%s"
+            cursor.execute(sql, (rider_id,))
+            db_rider = cursor.fetchone()
+            if db_rider is None:
+                raise RiderNotFoundException()
+            else:
+                return Rider.from_db_object(db_rider)
+
     def register_rider_for_competition(self, membership_id: int, rider_value: float) -> None:
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO rider_inscriptions (rider_membership_id, value, points, ideal) " \
