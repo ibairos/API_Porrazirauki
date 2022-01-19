@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS competitions (
 CREATE TABLE IF NOT EXISTS questions (
   id INT PRIMARY KEY AUTO_INCREMENT,
   competition_id INT,
-  question VARCHAR(100),
+  text VARCHAR(100),
   state VARCHAR(20),
   answer_id INT,
   FOREIGN KEY (competition_id) REFERENCES competitions (id)
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS answers (
   id INT PRIMARY KEY AUTO_INCREMENT,
   question_id INT,
-  answer VARCHAR(100),
+  text VARCHAR(100),
   FOREIGN KEY (question_id) REFERENCES questions (id)
 );
 
