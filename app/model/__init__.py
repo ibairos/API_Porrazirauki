@@ -12,3 +12,5 @@ from .stage_type import StageType
 from .question_state import QuestionState
 from .answer import Answer
 from .question import Question
+from .user_answer import UserAnswer
+from .all_answers_item import AllAnswersItem

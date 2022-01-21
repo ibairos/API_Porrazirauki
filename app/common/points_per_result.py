@@ -9,4 +9,4 @@ FINAL_YOUTH: list[int] = [100]
 FINAL_FIRST_BASQUE: list[int] = [100]
 FINAL_TEAMS: list[int] = [50]
 
-QUESTIONS: list[int] = [50]
+QUESTIONS: int = 50
