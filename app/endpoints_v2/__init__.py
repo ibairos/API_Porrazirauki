@@ -1,6 +1,7 @@
 from flask_restful import Api
 
 from app import app_instance
+from app.endpoints_v2.answers import Answers
 from app.endpoints_v2.competitions import Competitions
 from app.endpoints_v2.leagues import Leagues, Memberships
 from app.endpoints_v2.lineups import Lineups
@@ -19,3 +20,4 @@ api.add_resource(Lineups, "/lineups/<string:competition_code>/<int:league_id>",
 api.add_resource(Points, "/points/<string:competition_code>/<int:stage>")
 api.add_resource(Questions, "/questions/<string:competition_code>",
                  "/questions/<string:competition_code>/<int:league_id>")
+api.add_resource(Answers, "/answers/<string:competition_code>", "/answers/<string:competition_code>/<int:league_id>")
