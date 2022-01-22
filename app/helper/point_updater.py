@@ -26,6 +26,9 @@ class PointUpdater(object):
             points = []
         self.points_db.add_points(points, competition.code)
 
+    def refresh(self, competition_code: str) -> None:
+        self.points_db.update_points(competition_code)
+
     def get_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
         stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
                                                    points_per_result.STAGE_NORMAL)
