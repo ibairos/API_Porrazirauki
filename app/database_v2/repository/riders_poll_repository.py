@@ -13,7 +13,7 @@ class RidersPollRepository(object):
         for registered_user in registered_users:
             user_lineups = self.fetch_user_lineups(registered_user["user_id"], competition_code)
             points = self.calculate_user_points(user_lineups)
-            all_lineups.append(AllLineupsItem(registered_user["username"], user_lineups, points))
+            all_lineups.append(AllLineupsItem(registered_user["user_id"], registered_user["username"], user_lineups, points))
         return all_lineups
 
     def get_registered_users(self, league_id: int, competition_code: str) -> dict:
@@ -33,7 +33,7 @@ class RidersPollRepository(object):
         for registered_user in registered_users:
             user_lineups = self.fetch_user_lineups_by_stage(registered_user["user_id"], competition_code, stage)
             points = self.calculate_user_points(user_lineups)
-            all_lineups.append(AllLineupsItem(registered_user["username"], user_lineups, points))
+            all_lineups.append(AllLineupsItem(registered_user["user_id"], registered_user["username"], user_lineups, points))
         return all_lineups
 
     def save_user_lineups(self, token: str, competition_code: str, riders: list[Rider]) -> None:

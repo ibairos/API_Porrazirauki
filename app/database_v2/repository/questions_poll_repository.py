@@ -13,7 +13,8 @@ class QuestionsPollRepository(object):
         for registered_user in registered_users:
             user_answers = self.fetch_user_answers(registered_user["user_id"], competition_code)
             points = self.calculate_user_points(user_answers, questions)
-            all_lineups.append(AllAnswersItem(registered_user["username"], user_answers, points))
+            all_lineups.append(
+                AllAnswersItem(registered_user["user_id"], registered_user["username"], user_answers, points))
         return all_lineups
 
     def get_registered_users(self, league_id: int, competition_code: str) -> dict:
