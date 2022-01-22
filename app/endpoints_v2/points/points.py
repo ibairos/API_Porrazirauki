@@ -4,7 +4,6 @@ from flask_restful import Resource, reqparse
 from app.database_v2.repository.exception import UserNotAdminException, CompetitionDoesNotExistException
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 
-# Request parser
 from app.helper import PointUpdater
 
 parser = reqparse.RequestParser()
@@ -30,5 +29,20 @@ class Points(Resource):
             return self.utils.bad_request()
 
         self.updater.update(competition_code, stage)
+
+        return self.utils.success_response()
+
+    def post(self, competition_code: str):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        try:
+            self.utils.assert_admin(auth_token)
+            self.utils.assert_competition_exists(competition_code)
+        except UserNotAdminException as e:
+            return e.to_api_output()
+        except CompetitionDoesNotExistException as e:
+            return e.to_api_output()
+
+        self.updater.refresh(competition_code)
 
         return self.utils.success_response()
