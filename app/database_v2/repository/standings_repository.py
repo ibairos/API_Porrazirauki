@@ -1,15 +1,11 @@
 from functools import reduce
 
-import pymysql
-
-from app.database_v2 import DBAdapter
 from app.database_v2.repository import QuestionsPollRepository, RidersPollRepository, QuestionRepository
 from app.model import StandingsItem
 
 
 class StandingsRepository(object):
     def __init__(self):
-        self.connection: pymysql.Connection = DBAdapter().connection
         self.questions_poll_db = QuestionsPollRepository()
         self.riders_poll_db = RidersPollRepository()
         self.questions_db = QuestionRepository()
