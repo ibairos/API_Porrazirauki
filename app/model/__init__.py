@@ -15,3 +15,4 @@ from .question import Question
 from .user_answer import UserAnswer
 from .all_answers_item import AllAnswersItem
 from .standings_item import StandingsItem
+from .stats_item import StatsItem

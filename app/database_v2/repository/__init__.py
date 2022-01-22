@@ -10,3 +10,4 @@ from .point_repository import PointRepository
 from .question_repository import QuestionRepository
 from .questions_poll_repository import QuestionsPollRepository
 from .standings_repository import StandingsRepository
+from .stats_repository import StatsRepository
