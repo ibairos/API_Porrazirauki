@@ -2,12 +2,12 @@ import logging
 import os
 import sys
 
-from app import app_instance
+from app import app
 
 
 class Logger(object):
     def __init__(self, name='PZ'):
-        logging.basicConfig(filename=os.path.join(app_instance.config['HOME_FOLDER'], 'logger.log'),
+        logging.basicConfig(filename=os.path.join(app.config['HOME_FOLDER'], 'logger.log'),
                             filemode='a',
                             format='%(asctime)s - %(levelname)s - %(message)s',
                             level=logging.DEBUG)

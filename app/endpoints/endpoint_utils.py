@@ -1,3 +1,4 @@
+from flask import make_response, Response
 from app.database.repository.auth_repository import AuthRepository
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import UserNotInLeagueException, UserNotLoggedInException, \
@@ -39,12 +40,12 @@ class EndpointUtils(object):
     @staticmethod
     def assert_token_not_empty(token: str) -> None:
         if token is None or token == "":
-            raise UserNotAdminException()
+            raise UserNotLoggedInException()
 
     @staticmethod
-    def bad_request() -> tuple[str, int]:
-        return "Bad request", 400
+    def bad_request() -> Response:
+        return make_response("Bad request", 400)
 
     @staticmethod
-    def success_response(response="") -> tuple[str, int]:
-        return response, 200
+    def success_response(response="") -> Response:
+        return make_response(response, 200)
