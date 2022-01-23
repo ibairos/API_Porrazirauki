@@ -1,7 +1,7 @@
 from functools import reduce
 
 from app.database import DBAdapter
-from app.database.repository import RiderRepository
+from app.database.repository.rider_repository import RiderRepository
 from app.model import PointsItem
 
 

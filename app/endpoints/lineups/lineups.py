@@ -4,7 +4,7 @@ from flask import request
 from flask_restful import Resource, reqparse
 from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
     LeagueNotFoundException, UserNotInLeagueException
-from app.database.repository import RidersPollRepository
+from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
 from app.model import Rider

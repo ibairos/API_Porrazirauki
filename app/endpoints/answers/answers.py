@@ -3,7 +3,8 @@ from flask_restful import Resource, reqparse
 from flask import request
 from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
     LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException
-from app.database.repository import QuestionRepository, QuestionsPollRepository
+from app.database.repository.question_repository import QuestionRepository
+from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import UserAnswer
 
