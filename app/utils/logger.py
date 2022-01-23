@@ -11,17 +11,14 @@ class Logger(object):
                             filemode='a',
                             format='%(asctime)s - %(levelname)s - %(message)s',
                             level=logging.DEBUG)
-        # create logger
         self.__logger = logging.getLogger(name)
         self.__logger.setLevel(logging.DEBUG)
 
-        # create console handler and add to logger (STDOUT)
         ch1 = logging.StreamHandler(sys.stdout)
         ch1.setLevel(logging.DEBUG)
         ch1.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
         self.__logger.addHandler(ch1)
 
-        # create console handler and add to logger (STDERR)
         ch2 = logging.StreamHandler(sys.stderr)
         ch2.setLevel(logging.ERROR)
         ch2.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))

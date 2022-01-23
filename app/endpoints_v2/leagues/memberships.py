@@ -8,7 +8,6 @@ from app.database_v2.repository.exception.league_exceptions import UserAlreadyIn
 from app.database_v2.repository.league_repository import LeagueRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 
-# Request parser
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
 

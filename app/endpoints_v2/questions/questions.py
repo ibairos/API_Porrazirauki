@@ -6,7 +6,6 @@ from app.database_v2.repository.exception import UserNotLoggedInException, Compe
 from app.database_v2.repository import QuestionRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 
-# Request parser
 from app.model import Question
 
 parser = reqparse.RequestParser()

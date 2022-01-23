@@ -1,7 +1,6 @@
 import json
 from flask_restful import Resource, reqparse
 
-# Request parser
 from app.database_v2.repository.exception import UserNotLoggedInException
 from app.database_v2.repository import LeagueRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
