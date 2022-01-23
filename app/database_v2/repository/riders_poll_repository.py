@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database_v2 import DBAdapter
 from app.model import AllLineupsItem, Rider
 from functools import reduce
 
@@ -16,7 +16,7 @@ class RidersPollRepository(object):
             all_lineups.append(AllLineupsItem(registered_user["user_id"], registered_user["username"], user_lineups, points))
         return all_lineups
 
-    def get_registered_users(self, league_id: int, competition_code: str) -> dict:
+    def get_registered_users(self, league_id: int, competition_code: str) -> list[dict]:
         with self.connection.cursor() as cursor:
             sql = "SELECT DISTINCT users.name as username, users.id as user_id " \
                   "FROM users JOIN user_memberships " \

@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database_v2 import DBAdapter
 from app.model import AllAnswersItem, UserAnswer, Question, QuestionState
 from app.common import points_per_result
 

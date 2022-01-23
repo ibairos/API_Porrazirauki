@@ -3,13 +3,10 @@ import json
 from flask import request
 from flask_restful import Resource, reqparse
 
-from app.database import Database
-from app.database_v2.repository.exception.auth_exceptions import UserNotLoggedInException, UserNotAdminException
+from app.database_v2.repository.exception.auth_exceptions import UserNotLoggedInException
 from app.database_v2.repository.exception.league_exceptions import UserAlreadyInLeagueException, LeagueNotFoundException
 from app.database_v2.repository.league_repository import LeagueRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
-from app.utils import custom_return
-from app.utils.logger import Logger
 
 # Request parser
 parser = reqparse.RequestParser()
