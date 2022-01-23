@@ -2,8 +2,8 @@ from __future__ import annotations
 
 
 class User(object):
-    def __init__(self, name: str, email: str, method: str, photo_url: str, uid: str, token: str, sign_up_date: str,
-                 sign_in_date: str):
+    def __init__(self, name: str, email: str, method: str, photo_url: str, uid: str, token: str, sign_up_date="",
+                 sign_in_date=""):
         self.name = name
         self.email = email
         self.method = method
@@ -28,5 +28,10 @@ class User(object):
     @staticmethod
     def from_db_object(db_object: dict) -> User:
         return User(db_object.get("name"), db_object.get("email"), db_object.get("method"), db_object.get("photo_url"),
-                           db_object.get("uid"), db_object.get("token"), db_object.get("sign_up_date"),
-                           db_object.get("sign_in_date"))
+                    db_object.get("uid"), db_object.get("token"), db_object.get("sign_up_date"),
+                    db_object.get("sign_in_date"))
+
+    @staticmethod
+    def from_external_model(external: dict) -> User:
+        return User(external.get("name"), external.get("email"), external.get("method"), external.get("photo_url"),
+                    external.get("uid"), external.get("token"))
