@@ -1,0 +1,120 @@
+from app.database import DBAdapter
+from app.database.repository import TeamRepository, RiderNameRepository
+from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
+from app.model import Rider
+
+
+class RiderRepository(object):
+    def __init__(self):
+        self.connection = DBAdapter().connection
+        self.team_db = TeamRepository()
+        self.rider_name_db = RiderNameRepository()
+
+    def get_riders_by_competition_and_user(self, token: str, competition_code: str) -> list[Rider]:
+        all_riders = self.get_riders_by_competition(competition_code)
+        selected_rider_ids = self.get_selected_rider_ids(token, competition_code)
+        for rider in all_riders:
+            if rider.rider_id in selected_rider_ids:
+                rider.selected = True
+        return all_riders
+
+    def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
+                  "rider_inscriptions.ideal as ideal " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
+                  "ON (" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
+                  ") " \
+                  "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "ORDER BY rider_inscriptions.value DESC"
+            cursor.execute(sql, (competition_code,))
+            return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
+
+    def get_selected_rider_ids(self, token: str, competition_code: str) -> list[int]:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as id " \
+                  "FROM riders JOIN riders_poll JOIN rider_memberships JOIN rider_inscriptions " \
+                  "ON (" \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
+                  "  AND riders_poll.rider_inscription_id=rider_inscriptions.id" \
+                  ") " \
+                  "WHERE " \
+                  "  riders_poll.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "  AND riders_poll.user_id IN (SELECT id FROM users WHERE token=%s)"
+            cursor.execute(sql, (competition_code, token))
+            return list(map(lambda c: c["id"], cursor.fetchall()))
+
+    def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
+        for rider in riders:
+            team_id = self.team_db.get_team_id_by_name_or_create(rider.team)
+            try:
+                rider_id = self.get_rider_id_from_name(rider.name)
+            except RiderNotFoundException:
+                rider_id = self.create_rider(rider)
+            try:
+                membership_id = self.team_db.get_rider_membership_id(rider_id, team_id, competition_code)
+            except RiderMembershipNotFoundException:
+                membership_id = self.team_db.add_rider_membership(rider_id, team_id, competition_code)
+            self.register_rider_for_competition(membership_id, rider.value)
+
+    def get_rider_id_from_name(self, rider_name: str) -> int:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as id " \
+                  "FROM riders JOIN rider_names " \
+                  "ON (riders.rider_name_id=rider_names.id) " \
+                  "WHERE rider_names.name=%s"
+            cursor.execute(sql, (rider_name,))
+            preferred_name_result = cursor.fetchone()
+            if preferred_name_result is not None:
+                return preferred_name_result["id"]
+            sql = "SELECT riders.id as id " \
+                  "FROM riders JOIN rider_names JOIN rider_name_synonyms " \
+                  "ON (" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND rider_names.id=rider_name_synonyms.preferred_name_id" \
+                  ") " \
+                  "WHERE rider_name_synonyms.synonym=%s"
+            cursor.execute(sql, (rider_name,))
+            synonym_result = cursor.fetchone()
+            if synonym_result is not None:
+                return synonym_result["id"]
+            raise RiderNotFoundException()
+
+    def get_rider_from_id(self, rider_id: int) -> Rider:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
+                  "rider_inscriptions.ideal as ideal " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
+                  "ON (" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
+                  ") " \
+                  "WHERE riders.id=%s"
+            cursor.execute(sql, (rider_id,))
+            db_rider = cursor.fetchone()
+            if db_rider is None:
+                raise RiderNotFoundException()
+            else:
+                return Rider.from_db_object(db_rider)
+
+    def register_rider_for_competition(self, membership_id: int, rider_value: float) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "INSERT INTO rider_inscriptions (rider_membership_id, value, points, ideal) " \
+                  "VALUES (%s, %s, 0, FALSE)"
+            cursor.execute(sql, (membership_id, rider_value))
+
+    def create_rider(self, rider: Rider) -> int:
+        rider_name_id = self.rider_name_db.create_rider_name(rider.name)
+        with self.connection.cursor() as cursor:
+            sql = "INSERT INTO riders (rider_name_id, country) VALUES (%s, NULL)"
+            cursor.execute(sql, (rider_name_id,))
+            return self.connection.insert_id()
