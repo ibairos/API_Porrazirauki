@@ -1,6 +1,6 @@
 from flask_restful import Api
 
-from app import app_instance
+from app import app
 from app.endpoints.answers import Answers
 from app.endpoints.auth import SignIn, SignUp
 from app.endpoints.competitions import Competitions
@@ -12,7 +12,7 @@ from app.endpoints.riders import Riders
 from app.endpoints.standings import Standings
 from app.endpoints.stats import Stats
 
-api = Api(app_instance)
+api = Api(app)
 
 api.add_resource(Competitions, "/competitions")
 api.add_resource(Leagues, "/leagues")
