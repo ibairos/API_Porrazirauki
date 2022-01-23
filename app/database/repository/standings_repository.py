@@ -1,6 +1,8 @@
 from functools import reduce
 
-from app.database.repository import QuestionsPollRepository, RidersPollRepository, QuestionRepository
+from app.database.repository.question_repository import QuestionRepository
+from app.database.repository.questions_poll_repository import QuestionsPollRepository
+from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import StandingsItem
 
 

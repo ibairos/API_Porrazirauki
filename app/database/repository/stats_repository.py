@@ -1,7 +1,8 @@
 import pymysql
 
 from app.database import DBAdapter
-from app.database.repository import RiderRepository, RidersPollRepository
+from app.database.repository.rider_repository import RiderRepository
+from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import StatsItem, Rider
 from app.utils import fetch_ideal_team
 

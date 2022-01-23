@@ -1,6 +1,8 @@
-from app.database.repository import LeagueRepository, AuthRepository, CompetitionRepository
+from app.database.repository.auth_repository import AuthRepository
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import UserNotInLeagueException, UserNotLoggedInException, \
     UserNotAdminException, CompetitionNotStartedException, CompetitionStartedException
+from app.database.repository.league_repository import LeagueRepository
 
 
 class EndpointUtils(object):
@@ -27,11 +29,11 @@ class EndpointUtils(object):
             raise UserNotInLeagueException()
 
     def assert_competition_not_started(self, competition_code: str) -> None:
-        if self.comp_db.get_competition(competition_code).code is not "NOT_STARTED":
+        if self.comp_db.get_competition(competition_code).code != "NOT_STARTED":
             raise CompetitionStartedException()
 
     def assert_competition_started(self, competition_code: str) -> None:
-        if self.comp_db.get_competition(competition_code).code is "NOT_STARTED":
+        if self.comp_db.get_competition(competition_code).code == "NOT_STARTED":
             raise CompetitionNotStartedException()
 
     @staticmethod

@@ -1,5 +1,8 @@
-from app.database.repository import CompetitionRepository, RiderRepository, PCSRepository, PointRepository
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import RiderNotFoundException
+from app.database.repository.pcs_repository import PCSRepository
+from app.database.repository.point_repository import PointRepository
+from app.database.repository.rider_repository import RiderRepository
 from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
 from app.common import points_per_result
 

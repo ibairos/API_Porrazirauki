@@ -2,7 +2,7 @@ import json
 from flask_restful import Resource, reqparse
 from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
     LeagueNotFoundException, UserNotInLeagueException
-from app.database.repository import StatsRepository
+from app.database.repository.stats_repository import StatsRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
 parser = reqparse.RequestParser()
