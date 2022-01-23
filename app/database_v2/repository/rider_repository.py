@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database_v2 import DBAdapter
 from app.database_v2.repository import TeamRepository, RiderNameRepository
 from app.database_v2.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
 from app.model import Rider

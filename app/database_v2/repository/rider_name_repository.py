@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database_v2 import DBAdapter
 
 
 class RiderNameRepository(object):
