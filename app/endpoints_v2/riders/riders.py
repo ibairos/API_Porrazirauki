@@ -7,7 +7,6 @@ from app.database_v2.repository import RiderRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 from app.model import Rider
 
-# Request parser
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
 

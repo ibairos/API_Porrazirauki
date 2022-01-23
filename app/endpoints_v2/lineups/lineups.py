@@ -7,7 +7,6 @@ from app.database_v2.repository.exception import UserNotLoggedInException, Compe
 from app.database_v2.repository import RidersPollRepository
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 
-# Request parser
 from app.model import Rider
 
 parser = reqparse.RequestParser()

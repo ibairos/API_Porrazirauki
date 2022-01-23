@@ -9,7 +9,6 @@ from app.database_v2.repository.exception.auth_exceptions import UserNotAdminExc
 from app.endpoints_v2.endpoint_utils import EndpointUtils
 from app.model.competition import Competition
 
-# Request parser
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
 
