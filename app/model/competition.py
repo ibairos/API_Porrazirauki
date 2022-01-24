@@ -3,7 +3,7 @@ from __future__ import annotations
 
 class Competition(object):
     def __init__(self, name: str, year: int, state: str, code: str, number_of_stages: int, short_name: str,
-                 last_stage: int, updating: bool, logo_url: str):
+                 logo_url: str, last_stage=-1, updating=False):
         self.name = name
         self.year = year
         self.state = state
@@ -39,5 +39,4 @@ class Competition(object):
     @staticmethod
     def from_external_model(external: dict) -> Competition:
         return Competition(external.get("name"), external.get("year"), external.get("state"), external.get("code"),
-                           external.get("number_of_stages"), external.get("short_name"), external.get("last_stage"),
-                           external.get("updating"), external.get("logo_url"))
+                           external.get("number_of_stages"), external.get("short_name"), external.get("logo_url"))
