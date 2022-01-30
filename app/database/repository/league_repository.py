@@ -42,7 +42,7 @@ class LeagueRepository(object):
             if not self.league_exists(league_id):
                 raise LeagueNotFoundException()
             sql = "SELECT id " \
-                  "FROM memberships " \
+                  "FROM user_memberships " \
                   "WHERE " \
                   "user_id IN (SELECT id FROM users WHERE token=%s) " \
                   "AND league_id=%s"
