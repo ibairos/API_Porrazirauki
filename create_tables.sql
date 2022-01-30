@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS users (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(30),
+  name VARCHAR(100),
   email VARCHAR(40),
   method VARCHAR(30),
   photo_url VARCHAR(400),
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS leagues (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(40),
+  name VARCHAR(100) COLLATE utf8_bin,
   private BOOLEAN,
   members INT,
   creation_date VARCHAR(40),
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS user_memberships (
 
 CREATE TABLE IF NOT EXISTS competitions (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(100),
+  name VARCHAR(100) COLLATE utf8_bin,
   year INT,
   state VARCHAR(20),
   code VARCHAR(30),
@@ -69,26 +69,31 @@ CREATE TABLE IF NOT EXISTS questions_poll (
 
 CREATE TABLE IF NOT EXISTS rider_names (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(50)
+  name VARCHAR(100) COLLATE utf8_bin
 );
 
 CREATE TABLE IF NOT EXISTS riders (
   id INT PRIMARY KEY AUTO_INCREMENT,
   rider_name_id INT,
+  link VARCHAR(100),
+  img VARCHAR(100),
   country VARCHAR(50),
   FOREIGN KEY (rider_name_id) REFERENCES rider_names (id)
 );
 
 CREATE TABLE IF NOT EXISTS rider_name_synonyms (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  synonym VARCHAR(50),
+  synonym VARCHAR(50) COLLATE utf8_bin,
   preferred_name_id INT,
   FOREIGN KEY (preferred_name_id) REFERENCES rider_names (id)
 );
 
 CREATE TABLE IF NOT EXISTS teams (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(40)
+  name VARCHAR(100),
+  link VARCHAR(100),
+  img VARCHAR(100),
+  year INT
 );
 
 CREATE TABLE IF NOT EXISTS rider_memberships (
