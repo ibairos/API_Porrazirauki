@@ -9,3 +9,4 @@ pcs-utils>=0.0.3
 dotenv>=0.0.5
 Flask-SSLify>=0.1.5
 Flask-CORS>=3.0.10
+pyjarowinkler>=1.8
