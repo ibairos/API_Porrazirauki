@@ -25,4 +25,7 @@ class StandingsRepository(object):
                 points=rider_poll.points + (questions_poll[0].points if len(questions_poll) > 0 else 0),
                 value=reduce((lambda x, y: x + y), list(map(lambda l: l.value, rider_poll.riders)))
             ))
+        standings_items = sorted(standings_items, reverse=True, key=lambda item: item.points)
+        for index, standings_item in enumerate(standings_items):
+            standings_item.position = index + 1
         return standings_items

@@ -26,7 +26,7 @@ api.add_resource(Questions, "/questions/<string:competition_code>",
                  "/questions/<string:competition_code>/<int:league_id>")
 api.add_resource(Answers, "/answers/<string:competition_code>", "/answers/<string:competition_code>/<int:league_id>")
 api.add_resource(Standings, "/standings/<string:competition_code>/<int:league_id>")
-api.add_resource(Stats, "/standings/<string:competition_code>")
+api.add_resource(Stats, "/stats/<string:competition_code>")
 api.add_resource(SignIn, "/auth/signin")
 api.add_resource(SignUp, "/auth/signup")
 api.add_resource(Favicon, "/favicon.ico")

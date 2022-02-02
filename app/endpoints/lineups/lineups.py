@@ -18,7 +18,7 @@ class Lineups(Resource):
         self.db = RidersPollRepository()
         self.utils = EndpointUtils()
 
-    def get(self, league_id, competition_code, stage=None):
+    def get(self, competition_code: str, league_id: int, stage: int = None):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         try:
@@ -39,10 +39,12 @@ class Lineups(Resource):
         else:
             lineups = self.db.get_lineups_by_stage(league_id, competition_code, stage)
 
+        lineups = sorted(lineups, reverse=True, key=lambda item: item.points)
+
         external_lineups = list(map(lambda l: l.get_external_model(), lineups))
         return self.utils.success_response(json.dumps(external_lineups))
 
-    def put(self, league_id, competition_code):
+    def put(self, competition_code: str, league_id: int):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         try:

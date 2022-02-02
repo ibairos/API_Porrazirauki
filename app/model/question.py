@@ -14,17 +14,16 @@ class Question(object):
     def get_external_model(self) -> dict:
         return {
             "questionId": self.question_id,
-            "state": self.state,
+            "state": self.state.name,
             "text": self.text,
-            "answers": self.answers,
+            "answers": list(map(lambda a: a.get_external_model(), self.answers)),
             "answerId": self.answer_id
         }
 
     @staticmethod
     def from_db_object(db_object: dict) -> Question:
         return Question(db_object.get("id"), QuestionState(db_object.get("state")), db_object.get("text"),
-                        list(map(lambda a: Answer.from_db_object(a), db_object.get("answers"))),
-                        db_object.get("answer_id"))
+                        [], db_object.get("answer_id"))
 
     @staticmethod
     def from_external_model(external: dict) -> Question:

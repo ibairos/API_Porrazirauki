@@ -30,7 +30,7 @@ class AuthRepository(object):
             sql = "UPDATE leagues " \
                   "SET last_sign_in_date=CURRENT_TIMESTAMP " \
                   "WHERE id IN " \
-                  "(SELECT league_id FROM memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s))"
+                  "(SELECT league_id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s))"
             cursor.execute(sql, (token,))
             self.connection.commit()
 

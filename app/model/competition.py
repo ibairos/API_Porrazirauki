@@ -33,8 +33,8 @@ class Competition(object):
     @staticmethod
     def from_db_object(db_object: dict) -> Competition:
         return Competition(db_object.get("name"), db_object.get("year"), db_object.get("state"), db_object.get("code"),
-                           db_object.get("number_of_stages"), db_object.get("short_name"), db_object.get("last_stage"),
-                           db_object.get("updating"), db_object.get("logo_url"))
+                           db_object.get("number_of_stages"), db_object.get("short_name"), db_object.get("logo_url"),
+                           db_object.get("last_stage"), db_object.get("updating"))
 
     @staticmethod
     def from_external_model(external: dict) -> Competition:
