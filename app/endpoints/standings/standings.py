@@ -31,4 +31,5 @@ class Standings(Resource):
             return e.to_api_output()
 
         standings = self.db.get_standings(competition_code, league_id)
-        return self.utils.success_response(json.dumps(map(lambda s: s.get_external_model(), standings)))
+
+        return self.utils.success_response(json.dumps(list(map(lambda s: s.get_external_model(), standings))))

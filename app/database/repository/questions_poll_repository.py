@@ -20,7 +20,7 @@ class QuestionsPollRepository(object):
     def get_registered_users(self, league_id: int, competition_code: str) -> dict:
         with self.connection.cursor() as cursor:
             sql = "SELECT DISTINCT users.name as username, users.id as user_id " \
-                  "FROM users JOIN user_memberships " \
+                  "FROM users JOIN user_memberships JOIN riders_poll " \
                   "ON (users.id=user_memberships.user_id AND users.id=riders_poll.user_id) " \
                   "WHERE " \
                   "  user_memberships.league_id=%s " \
@@ -35,7 +35,7 @@ class QuestionsPollRepository(object):
             sql = "SELECT question_id, answer as answer_id FROM questions_poll " \
                   "WHERE " \
                   "  user_id=%s " \
-                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s))"
+                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (user_id, competition_code))
             return list(map(lambda ua: UserAnswer.from_db_object(ua), cursor.fetchall()))
 

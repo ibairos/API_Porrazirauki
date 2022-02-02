@@ -37,6 +37,8 @@ class Answers(Resource):
         questions = self.questions_db.get_questions_by_competition(competition_code)
         all_answers = self.db.get_all_answers(league_id, competition_code, questions)
 
+        all_answers = sorted(all_answers, reverse=True, key=lambda item: item.points)
+
         external_questions = list(map(lambda c: c.get_external_model(), questions))
         external_user_polls = list(map(lambda c: c.get_external_model(), all_answers))
         return self.utils.success_response(

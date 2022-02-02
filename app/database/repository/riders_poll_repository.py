@@ -19,7 +19,7 @@ class RidersPollRepository(object):
     def get_registered_users(self, league_id: int, competition_code: str) -> list[dict]:
         with self.connection.cursor() as cursor:
             sql = "SELECT DISTINCT users.name as username, users.id as user_id " \
-                  "FROM users JOIN user_memberships " \
+                  "FROM users JOIN user_memberships JOIN riders_poll " \
                   "ON (users.id=user_memberships.user_id AND users.id=riders_poll.user_id) " \
                   "WHERE " \
                   "  user_memberships.league_id=%s " \
@@ -90,7 +90,7 @@ class RidersPollRepository(object):
 
     def fetch_rider_points_by_stage(self, rider_inscription_id: int, stage: int):
         with self.connection.cursor() as cursor:
-            sql = "SELECT points FROM points WHERE rider_inscription_id=%s AND stage = %s"
+            sql = "SELECT points FROM points WHERE rider_inscription_id=%s AND stage=%s"
             cursor.execute(sql, (rider_inscription_id, stage))
             return sum(map(lambda p: int(p["points"]), cursor.fetchall()))
 
