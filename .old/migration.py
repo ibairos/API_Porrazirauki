@@ -435,14 +435,14 @@ def update_riders():
                                                      old_rider["ideal"])
         old_points = get_old_points(old_rider["id"])
         for old_point in old_points:
-            add_points(rider_inscription_id, old_point["stage"], old_rider["points"])
+            add_points(rider_inscription_id, old_point["stage"], old_point["points"])
         old_lineups = get_old_lineups(old_rider["id"])
         for old_lineup in old_lineups:
             add_riders_poll(old_lineup["user_id"], old_lineup["competition_id"], rider_inscription_id)
         print(json.dumps(old_rider))
 
 
-
+update_riders()
 
 
 

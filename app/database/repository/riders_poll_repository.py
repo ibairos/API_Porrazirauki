@@ -65,6 +65,7 @@ class RidersPollRepository(object):
     def fetch_user_lineups(self, user_id: int, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id " \
                   "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions JOIN riders_poll " \
@@ -88,13 +89,13 @@ class RidersPollRepository(object):
             rider.points = self.fetch_rider_points_by_stage(rider.inscription_id, stage)
         return user_lineups
 
-    def fetch_rider_points_by_stage(self, rider_inscription_id: int, stage: int):
+    def fetch_rider_points_by_stage(self, rider_inscription_id: int, stage: int) -> int:
         with self.connection.cursor() as cursor:
             sql = "SELECT points FROM points WHERE rider_inscription_id=%s AND stage=%s"
             cursor.execute(sql, (rider_inscription_id, stage))
-            return sum(map(lambda p: int(p["points"]), cursor.fetchall()))
+            return sum(list(map(lambda p: p["points"], cursor.fetchall())))
 
-    def clear_user_lineups(self, token: str, competition_code: str):
+    def clear_user_lineups(self, token: str, competition_code: str) -> None:
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM riders_poll " \
                   "WHERE " \

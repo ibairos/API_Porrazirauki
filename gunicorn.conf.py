@@ -12,7 +12,7 @@ loglevel = 'info'
 errorlog = "-"
 accesslog = "-"
 
-bind = '0.0.0.0:5000'
+bind = '0.0.0.0:5050'
 workers = 3
 # workers = multiprocessing.cpu_count() * 2
 

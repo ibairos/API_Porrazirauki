@@ -59,6 +59,9 @@ class Answers(Resource):
             return e.to_api_output()
         except UserNotInLeagueException as e:
             return e.to_api_output()
+        if not request.is_json:
+            return self.utils.bad_request()
+        print("Input: ", request.json)
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
         self.db.save_user_answers(auth_token, competition_code, user_answers)
@@ -79,6 +82,7 @@ class Answers(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
         self.db.select_answers(competition_code, user_answers)

@@ -37,11 +37,12 @@ class CompetitionRepository(object):
             if result is not None:
                 raise CompetitionExistsException
             sql = "INSERT INTO competitions " \
-                  "(name, year, state, code, number_of_stages, short_name, last_stage, updating) " \
+                  "(name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url) " \
                   "VALUES " \
-                  "(%s, %s, %s, %s, %s, %s, -1, FALSE)"
-            cursor.execute(sql, (new_competition.name, new_competition.year, new_competition.state,
-                                 new_competition.code, new_competition.number_of_stages, new_competition.short_name))
+                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s)"
+            cursor.execute(sql, (new_competition.name, new_competition.year, new_competition.code,
+                                 new_competition.number_of_stages, new_competition.short_name,
+                                 new_competition.logo_url))
             self.connection.commit()
 
     def modify_competition(self, edited_competition: Competition) -> None:

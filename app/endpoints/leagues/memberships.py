@@ -39,6 +39,7 @@ class Memberships(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         league_id = request.json["league_id"]
         try:

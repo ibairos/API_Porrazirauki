@@ -39,4 +39,4 @@ class Competition(object):
     @staticmethod
     def from_external_model(external: dict) -> Competition:
         return Competition(external.get("name"), external.get("year"), external.get("state"), external.get("code"),
-                           external.get("number_of_stages"), external.get("short_name"), external.get("logo_url"))
+                           external.get("numberOfStages"), external.get("shortName"), external.get("logoUrl"))
