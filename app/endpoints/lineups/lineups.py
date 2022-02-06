@@ -59,6 +59,9 @@ class Lineups(Resource):
             return e.to_api_output()
         except UserNotInLeagueException as e:
             return e.to_api_output()
+        if not request.is_json:
+            return self.utils.bad_request()
+        print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         self.db.save_user_lineups(auth_token, competition_code, riders)

@@ -22,6 +22,7 @@ class RiderRepository(object):
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
                   "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
@@ -41,7 +42,7 @@ class RiderRepository(object):
             sql = "SELECT riders.id as id " \
                   "FROM riders JOIN riders_poll JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
-                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  riders.id=rider_memberships.rider_id " \
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
                   "  AND riders_poll.rider_inscription_id=rider_inscriptions.id" \
                   ") " \
@@ -90,6 +91,7 @@ class RiderRepository(object):
     def get_rider_from_id(self, rider_id: int) -> Rider:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+                  "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
                   "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \

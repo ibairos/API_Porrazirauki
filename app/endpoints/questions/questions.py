@@ -52,6 +52,7 @@ class Questions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         question = Question.from_external_model(request.json['question'])
         self.db.add_question(competition_code, question)

@@ -20,6 +20,7 @@ class SignIn(Resource):
         auth_token = args.get('x-auth-token')
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         user = User.from_external_model(request.json["user"])
         try:

@@ -39,6 +39,7 @@ class Competitions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         competition = Competition.from_external_model(request.json["competition"])
         try:
@@ -57,6 +58,7 @@ class Competitions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         competition = Competition.from_external_model(request.json["competition"])
         try:

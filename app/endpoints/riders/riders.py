@@ -51,6 +51,7 @@ class Riders(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
+        print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         self.db.add_riders(competition_code, riders)
