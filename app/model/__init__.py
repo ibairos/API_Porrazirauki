@@ -16,3 +16,5 @@ from .user_answer import UserAnswer
 from .all_answers_item import AllAnswersItem
 from .standings_item import StandingsItem
 from .stats_item import StatsItem
+from .rider_synonym import RiderSynonym
+from .rider_and_synonyms import RiderAndSynonyms

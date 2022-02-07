@@ -215,7 +215,6 @@ def get_new_rider_names() -> dict[str, dict]:
         cursor.execute(sql)
         for rider_synonym in cursor.fetchall():
             rider_names[rider_synonym["synonym"]] = {"id": rider_synonym["preferred_name_id"], "name": rider_synonym["synonym"]}
-            rider_names[rider_synonym["synonym"]] = {"id": rider_synonym["preferred_name_id"], "name": rider_synonym["synonym"]}
         return rider_names
 
 

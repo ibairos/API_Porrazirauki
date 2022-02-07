@@ -3,6 +3,7 @@ from app.database.repository.exception import RiderMembershipNotFoundException, 
 from app.database.repository.rider_name_repository import RiderNameRepository
 from app.database.repository.team_repository import TeamRepository
 from app.model import Rider
+from app.model import RiderAndSynonyms
 
 
 class RiderRepository(object):
@@ -121,3 +122,14 @@ class RiderRepository(object):
             sql = "INSERT INTO riders (rider_name_id, country) VALUES (%s, NULL)"
             cursor.execute(sql, (rider_name_id,))
             return self.connection.insert_id()
+
+    def get_missing_synonyms(self, riders: list[Rider]) -> list[RiderAndSynonyms]:
+        rider_synonyms = list()
+        for rider in riders:
+            try:
+                self.get_rider_id_from_name(rider.name)
+            except RiderNotFoundException:
+                synonyms = self.rider_name_db.calculate_rider_synonyms(rider.name)
+                synonyms.reverse()
+                rider_synonyms.append(RiderAndSynonyms(rider.name, synonyms))
+        return rider_synonyms
