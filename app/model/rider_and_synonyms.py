@@ -10,6 +10,6 @@ class RiderAndSynonyms(object):
 
     def get_external_model(self) -> dict:
         return {
-            "rider_name": self.rider_name,
+            "riderName": self.rider_name,
             "synonyms": [synonym.get_external_model() for synonym in self.synonyms]
         }
