@@ -1,3 +1,5 @@
+import json
+
 from app.database import DBAdapter
 from pyjarowinkler import distance
 
@@ -44,4 +46,5 @@ class RiderNameRepository(object):
         rider_synonyms: dict[str, RiderSynonym] = self.get_new_rider_names()
         for key, rider_synonym in rider_synonyms.items():
             rider_synonym.distance = distance.get_jaro_distance(name, key, winkler=True, scaling=0.01)
-        return list({k: v for k, v in sorted(rider_synonyms.items(), key=lambda s: s[1].distance)}.values())[-25:0]
+        ordered_synonyms = sorted(rider_synonyms.values(), key=lambda s: s.distance, reverse=True)
+        return ordered_synonyms[0:25]

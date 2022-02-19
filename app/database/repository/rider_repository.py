@@ -1,3 +1,5 @@
+import json
+
 from app.database import DBAdapter
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
 from app.database.repository.rider_name_repository import RiderNameRepository
@@ -130,6 +132,5 @@ class RiderRepository(object):
                 self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
                 synonyms = self.rider_name_db.calculate_rider_synonyms(rider.name)
-                synonyms.reverse()
                 rider_synonyms.append(RiderAndSynonyms(rider.name, synonyms))
         return rider_synonyms
