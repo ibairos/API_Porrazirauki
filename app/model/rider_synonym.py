@@ -10,7 +10,8 @@ class RiderSynonym(object):
     def get_external_model(self) -> dict:
         return {
             "preferredNameId": self.preferred_name_id,
-            "synonym": self.synonym
+            "synonym": self.synonym,
+            "distance": self.distance
         }
 
     @staticmethod
