@@ -57,7 +57,7 @@ class RiderRepository(object):
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
         for rider in riders:
-            team_id = self.team_db.get_team_id_by_name_or_create(rider.team)
+            team_id = self.team_db.get_team_id_by_name(rider.team)
             try:
                 rider_id = self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:

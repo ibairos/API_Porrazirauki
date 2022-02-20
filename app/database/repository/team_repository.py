@@ -43,7 +43,7 @@ class TeamRepository(object):
                   "VALUES (%s, %s, (SELECT id FROM competitions WHERE code=%s))"
             cursor.execute(sql, (rider_id, team_id, competition_code))
             self.connection.commit()
-            return self.connection.insert_id()
+            return cursor.lastrowid
 
     def get_rider_membership_id(self, rider_id: int, team_id: int, competition_code: str) -> int:
         with self.connection.cursor() as cursor:
