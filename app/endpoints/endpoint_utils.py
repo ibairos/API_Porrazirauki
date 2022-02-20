@@ -30,11 +30,11 @@ class EndpointUtils(object):
             raise UserNotInLeagueException()
 
     def assert_competition_not_started(self, competition_code: str) -> None:
-        if self.comp_db.get_competition(competition_code).code != "NOT_STARTED":
+        if self.comp_db.get_competition(competition_code).state != "NOT_STARTED":
             raise CompetitionStartedException()
 
     def assert_competition_started(self, competition_code: str) -> None:
-        if self.comp_db.get_competition(competition_code).code == "NOT_STARTED":
+        if self.comp_db.get_competition(competition_code).state == "NOT_STARTED":
             raise CompetitionNotStartedException()
 
     @staticmethod
