@@ -51,7 +51,7 @@ class TeamRepository(object):
                   "WHERE " \
                   "  rider_id=%s " \
                   "  AND team_id=%s " \
-                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s))"
+                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (rider_id, team_id, competition_code))
             result = cursor.fetchone()
             if result is not None:

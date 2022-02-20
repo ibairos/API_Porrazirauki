@@ -117,6 +117,7 @@ class RiderRepository(object):
             sql = "INSERT INTO rider_inscriptions (rider_membership_id, value, points, ideal) " \
                   "VALUES (%s, %s, 0, FALSE)"
             cursor.execute(sql, (membership_id, rider_value))
+            self.connection.commit()
 
     def create_rider(self, rider: Rider) -> int:
         rider_name_id = self.rider_name_db.create_rider_name(rider.name)
