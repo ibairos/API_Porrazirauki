@@ -88,12 +88,26 @@ CREATE TABLE IF NOT EXISTS rider_name_synonyms (
   FOREIGN KEY (preferred_name_id) REFERENCES rider_names (id)
 );
 
+CREATE TABLE IF NOT EXISTS team_names (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100) COLLATE utf8_bin
+);
+
 CREATE TABLE IF NOT EXISTS teams (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(100),
+  team_name_id INT,
   link VARCHAR(100),
   img VARCHAR(100),
-  year INT
+  year INT,
+  FOREIGN KEY (team_name_id) REFERENCES team_names (id)
+);
+
+CREATE TABLE IF NOT EXISTS team_name_synonyms (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  synonym VARCHAR(50) COLLATE utf8_bin,
+  preferred_name_id INT,
+  FOREIGN KEY (preferred_name_id) REFERENCES team_names (id)
 );
 
 CREATE TABLE IF NOT EXISTS rider_memberships (
