@@ -2,7 +2,8 @@ import json
 from flask_restful import Resource, reqparse
 from flask import request
 from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
-    LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException
+    LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException, \
+    RiderNotFoundException, TeamNotFoundException
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
@@ -54,6 +55,12 @@ class Riders(Resource):
         print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
+        try:
+            self.db.assert_rider_and_team_names_present(riders)
+        except RiderNotFoundException as e:
+            return e.to_api_output()
+        except TeamNotFoundException as e:
+            return e.to_api_output()
         self.db.add_riders(competition_code, riders)
 
         return self.utils.success_response()

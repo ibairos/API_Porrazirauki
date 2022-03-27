@@ -19,13 +19,14 @@ class StatsRepository(object):
         for r in riders:
             riders_map[r.rider_id] = r
         for ideal_rider in fetch_ideal_team(riders, len(riders)):
-            riders_map[ideal_rider.rider_id].ideal = True
+            riders_map[ideal_rider.rider_id].ideal = True if riders_map[ideal_rider.rider_id].points > 0 else False
         stat_items = list()
         for rider_id, rider in riders_map.items():
             stat_items.append(StatsItem(
                 rider.ideal,
                 rider.name,
                 rider.team,
+                rider.country,
                 rider.points,
                 rider.value,
                 rider.points / rider.value,
@@ -50,4 +51,4 @@ class StatsRepository(object):
                               "WHERE riders_poll.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(total_polls_sql, (competition_code,))
             total_polls = cursor.fetchone()["total_polls"] / number_of_riders
-            return (times_picked * 100) / total_polls
+            return (times_picked * 100) / total_polls if total_polls != 0 else 0
