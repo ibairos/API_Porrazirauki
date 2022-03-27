@@ -11,7 +11,7 @@ class TeamRepository(object):
 
     def get_teams(self) -> list[Team]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT teams.id as team_id, rider_names.name as name, teams.img, teams.link " \
+            sql = "SELECT teams.id as team_id, team_names.name as name, teams.img, teams.link " \
                   "FROM teams JOIN team_names ON teams.team_name_id = team_names.id"
             cursor.execute(sql)
             return list(map(lambda c: Team.from_db_object(c), cursor.fetchall()))

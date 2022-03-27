@@ -95,7 +95,6 @@ CREATE TABLE IF NOT EXISTS team_names (
 
 CREATE TABLE IF NOT EXISTS teams (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(100),
   team_name_id INT,
   link VARCHAR(100),
   img VARCHAR(100),

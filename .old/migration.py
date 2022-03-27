@@ -441,11 +441,37 @@ def update_riders():
         print(json.dumps(old_rider))
 
 
-update_riders()
+def get_new_teams():
+    with new_db_connection.cursor() as cursor:
+        sql = "SELECT id, name FROM teams"
+        cursor.execute(sql)
+        return cursor.fetchall()
 
 
+def add_team_name(team_name: str) -> int:
+    with new_db_connection.cursor() as cursor:
+        sql = "INSERT INTO team_names (name) VALUES (%s)"
+        cursor.execute(sql, (team_name,))
+        cursor.connection.commit()
+        return cursor.lastrowid
 
 
+def add_team_name_id(team_name_id: int, team_id: int):
+    with new_db_connection.cursor() as cursor:
+        sql = "UPDATE teams SET team_name_id=%s WHERE id=%s"
+        cursor.execute(sql, (team_name_id, team_id))
+        cursor.connection.commit()
 
+
+def migrate_team_synonyms():
+    teams = get_new_teams()
+    for team in teams:
+        team_name_id = add_team_name(team["name"])
+        print("Added team_name='" + team["name"] + "' with team_name_id=" + str(team_name_id) + " for team_id=" + str(team["id"]))
+        add_team_name_id(team_name_id, team["id"])
+        print("Added team_name_id=" + str(team_name_id) + " for team_id=" + str(team["id"]))
+
+
+migrate_team_synonyms()
 
 
