@@ -137,3 +137,8 @@ class RiderRepository(object):
                 synonyms = self.rider_name_db.calculate_rider_synonyms(rider.name)
                 rider_synonyms.append(RiderAndSynonyms(rider.name, synonyms))
         return rider_synonyms
+
+    def assert_rider_and_team_names_present(self, riders: list[Rider]) -> None:
+        for rider in riders:
+            self.get_rider_id_from_name(rider.name)
+            self.team_db.get_team_id_from_name(rider.team)

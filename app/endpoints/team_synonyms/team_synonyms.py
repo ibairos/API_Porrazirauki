@@ -30,7 +30,7 @@ class TeamSynonyms(Resource):
         print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
-        team_names = [rider.team for rider in riders]
+        team_names = list({rider.team for rider in riders})
 
         team_synonyms = self.teams_db.get_missing_synonyms(team_names)
         return self.utils.success_response(json.dumps(

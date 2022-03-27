@@ -1,9 +1,10 @@
 class StatsItem(object):
-    def __init__(self, ideal: bool, name: str, team: str, points: int, value: float, efficiency: float,
+    def __init__(self, ideal: bool, name: str, team: str, country: str, points: int, value: float, efficiency: float,
                  picked_percentage: float):
         self.ideal = ideal
         self.name = name
         self.team = team
+        self.country = country
         self.points = points
         self.value = value
         self.efficiency = efficiency
@@ -14,6 +15,7 @@ class StatsItem(object):
             "ideal": self.ideal,
             "name": self.name,
             "team": self.team,
+            "country": self.country,
             "points": self.points,
             "value": self.value,
             "efficiency": self.efficiency,
