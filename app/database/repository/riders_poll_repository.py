@@ -64,13 +64,14 @@ class RidersPollRepository(object):
 
     def fetch_user_lineups(self, user_id: int, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id " \
-                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions JOIN riders_poll " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships JOIN rider_inscriptions JOIN riders_poll " \
                   "ON (" \
                   "  riders.rider_name_id=rider_names.id " \
+                  "  AND teams.team_name_id=team_names.id " \
                   "  AND riders.id=rider_memberships.rider_id " \
                   "  AND rider_memberships.team_id=teams.id " \
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \

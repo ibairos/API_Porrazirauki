@@ -13,6 +13,7 @@ from app.endpoints.riders import Riders
 from app.endpoints.standings import Standings
 from app.endpoints.stats import Stats
 from app.endpoints.rider_synonyms import RiderSynonyms
+from app.endpoints.team_synonyms import TeamSynonyms
 
 api = Api(app)
 
@@ -32,3 +33,4 @@ api.add_resource(SignIn, "/auth/signin")
 api.add_resource(SignUp, "/auth/signup")
 api.add_resource(Favicon, "/favicon.ico")
 api.add_resource(RiderSynonyms, "/rider_synonyms")
+api.add_resource(TeamSynonyms, "/team_synonyms")

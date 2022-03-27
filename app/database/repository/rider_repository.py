@@ -24,13 +24,14 @@ class RiderRepository(object):
 
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
-                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
                   "  riders.rider_name_id=rider_names.id " \
+                  "  AND teams.team_name_id=team_names.id " \
                   "  AND riders.id=rider_memberships.rider_id " \
                   "  AND rider_memberships.team_id=teams.id " \
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
@@ -57,7 +58,7 @@ class RiderRepository(object):
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
         for rider in riders:
-            team_id = self.team_db.get_team_id_by_name(rider.team)
+            team_id = self.team_db.get_team_id_from_name(rider.team)
             try:
                 rider_id = self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
@@ -93,13 +94,14 @@ class RiderRepository(object):
 
     def get_rider_from_id(self, rider_id: int) -> Rider:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, teams.name as team, " \
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
-                  "FROM riders JOIN rider_names JOIN teams JOIN rider_memberships JOIN rider_inscriptions " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
                   "  riders.rider_name_id=rider_names.id " \
+                  "  AND teams.team_name_id=team_names.id " \
                   "  AND riders.id=rider_memberships.rider_id " \
                   "  AND rider_memberships.team_id=teams.id " \
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \

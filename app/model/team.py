@@ -18,4 +18,8 @@ class Team(object):
 
     @staticmethod
     def from_db_object(db_object: dict) -> Team:
-        return Team(db_object.get("id"), db_object.get("name"), db_object.get("img"), db_object.get("link"))
+        return Team(db_object.get("team_id"), db_object.get("name"), db_object.get("img"), db_object.get("link"))
+
+    @staticmethod
+    def from_external_model(external: dict) -> Team:
+        return Team(external.get("teamId"), external.get("name"), external.get("img"), external.get("link"))

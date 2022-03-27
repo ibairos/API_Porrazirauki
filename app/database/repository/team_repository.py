@@ -1,39 +1,55 @@
 from app.database import DBAdapter
 from app.database.repository.exception import TeamNotFoundException, RiderMembershipNotFoundException
-from app.model import Team
+from app.database.repository.team_name_repository import TeamNameRepository
+from app.model import Team, TeamAndSynonyms, Rider
 
 
 class TeamRepository(object):
     def __init__(self):
         self.connection = DBAdapter().connection
+        self.team_name_db = TeamNameRepository()
 
     def get_teams(self) -> list[Team]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT * FROM teams"
+            sql = "SELECT teams.id as team_id, rider_names.name as name, teams.img, teams.link " \
+                  "FROM teams JOIN team_names ON teams.team_name_id = team_names.id"
             cursor.execute(sql)
             return list(map(lambda c: Team.from_db_object(c), cursor.fetchall()))
 
-    def get_team_id_by_name(self, team_name: str) -> int:
+    def get_team_id_from_name(self, team_name: str) -> int:
         with self.connection.cursor() as cursor:
-            sql = "SELECT id " \
-                  "FROM teams " \
-                  "WHERE name=%s"
+            sql = "SELECT teams.id as id " \
+                  "FROM teams JOIN team_names " \
+                  "ON (teams.team_name_id=team_names.id) " \
+                  "WHERE team_names.name=%s"
             cursor.execute(sql, (team_name,))
-            team = cursor.fetchone()
-            if team is not None:
-                return team["id"]
+            preferred_name_result = cursor.fetchone()
+            if preferred_name_result is not None:
+                return preferred_name_result["id"]
+            sql = "SELECT teams.id as id " \
+                  "FROM teams JOIN team_names JOIN team_name_synonyms " \
+                  "ON (" \
+                  "  teams.team_name_id=team_names.id " \
+                  "  AND team_names.id=team_name_synonyms.preferred_name_id" \
+                  ") " \
+                  "WHERE team_name_synonyms.synonym=%s"
+            cursor.execute(sql, (team_name,))
+            synonym_result = cursor.fetchone()
+            if synonym_result is not None:
+                return synonym_result["id"]
             raise TeamNotFoundException()
 
     def get_team_id_by_name_or_create(self, team_name: str) -> int:
         try:
-            return self.get_team_id_by_name(team_name)
+            return self.get_team_id_from_name(team_name)
         except TeamNotFoundException:
             return self.create_team(team_name)
 
-    def create_team(self, team_name: str) -> int:
+    def create_team(self, team_name: str, link: str = None, img: str = None, year: int = None) -> int:
+        team_name_id = self.team_name_db.create_team_name(team_name)
         with self.connection.cursor() as cursor:
-            sql = "INSERT INTO teams (name) VALUES (%s)"
-            cursor.execute(sql, (team_name,))
+            sql = "INSERT INTO teams (team_name_id, link, img, year) VALUES (%s, %s, %s, %s)"
+            cursor.execute(sql, (team_name_id, link, img, year))
             self.connection.commit()
             return self.connection.insert_id()
 
@@ -57,3 +73,13 @@ class TeamRepository(object):
             if result is not None:
                 return result["id"]
             raise RiderMembershipNotFoundException()
+
+    def get_missing_synonyms(self, team_names: list[str]) -> list[TeamAndSynonyms]:
+        team_synonyms = list()
+        for team_name in team_names:
+            try:
+                self.get_team_id_from_name(team_name)
+            except TeamNotFoundException:
+                synonyms = self.team_name_db.calculate_team_synonyms(team_name)
+                team_synonyms.append(TeamAndSynonyms(team_name, synonyms))
+        return team_synonyms

@@ -17,4 +17,6 @@ from .all_answers_item import AllAnswersItem
 from .standings_item import StandingsItem
 from .stats_item import StatsItem
 from .rider_synonym import RiderSynonym
+from .team_synonym import TeamSynonym
 from .rider_and_synonyms import RiderAndSynonyms
+from .team_and_synonyms import TeamAndSynonyms

@@ -1,0 +1,55 @@
+import json
+from flask_restful import Resource, reqparse
+from flask import request
+from app.database.repository.exception import UserNotAdminException
+from app.database.repository.team_repository import TeamRepository
+from app.endpoints.endpoint_utils import EndpointUtils
+from app.model import Rider
+from app.database.repository.team_name_repository import TeamNameRepository
+from app.model import TeamSynonym
+
+parser = reqparse.RequestParser()
+parser.add_argument('x-auth-token', location='headers')
+
+
+class TeamSynonyms(Resource):
+    def __init__(self):
+        self.teams_db = TeamRepository()
+        self.names_db = TeamNameRepository()
+        self.utils = EndpointUtils()
+
+    def post(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        try:
+            self.utils.assert_admin(auth_token)
+        except UserNotAdminException as e:
+            return e.to_api_output()
+        if not request.is_json:
+            return self.utils.bad_request()
+        print("Input: ", request.json)
+
+        riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
+        team_names = [rider.team for rider in riders]
+
+        team_synonyms = self.teams_db.get_missing_synonyms(team_names)
+        return self.utils.success_response(json.dumps(
+            [team_synonym.get_external_model() for team_synonym in team_synonyms]
+        ))
+
+    def put(self):
+        args = parser.parse_args()
+        auth_token = args.get('x-auth-token')
+        try:
+            self.utils.assert_admin(auth_token)
+        except UserNotAdminException as e:
+            return e.to_api_output()
+        if not request.is_json:
+            return self.utils.bad_request()
+        print("Input: ", request.json)
+
+        synonyms = list(map(lambda c: TeamSynonym.from_external_model(c), request.json['synonyms']))
+
+        self.names_db.add_team_synonyms(synonyms)
+
+        return self.utils.success_response()
