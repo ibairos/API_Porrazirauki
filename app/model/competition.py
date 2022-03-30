@@ -28,7 +28,7 @@ class Competition(object):
         }
 
     def get_pcs_competition_code(self) -> str:
-        return self.code.replace("_", "-")
+        return self.code.replace("_", "-").replace("-{year}".format(year=self.year), "")
 
     @staticmethod
     def from_db_object(db_object: dict) -> Competition:
