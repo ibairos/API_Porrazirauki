@@ -41,6 +41,23 @@ class RiderRepository(object):
             cursor.execute(sql, (competition_code,))
             return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
 
+    def get_all_riders(self) -> list[Rider]:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
+                  "riders.country as country, riders.img as img, riders.link as link, " \
+                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
+                  "rider_inscriptions.ideal as ideal " \
+                  "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships " \
+                  "ON (" \
+                  "  riders.rider_name_id=rider_names.id " \
+                  "  AND teams.team_name_id=team_names.id " \
+                  "  AND riders.id=rider_memberships.rider_id " \
+                  "  AND rider_memberships.team_id=teams.id " \
+                  ") " \
+                  "ORDER BY rider_id DESC"
+            cursor.execute(sql)
+            return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
+
     def get_selected_rider_ids(self, token: str, competition_code: str) -> list[int]:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as id " \
@@ -126,6 +143,7 @@ class RiderRepository(object):
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO riders (rider_name_id, country) VALUES (%s, NULL)"
             cursor.execute(sql, (rider_name_id,))
+            self.connection.commit()
             return self.connection.insert_id()
 
     def get_missing_synonyms(self, riders: list[Rider]) -> list[RiderAndSynonyms]:
@@ -142,3 +160,10 @@ class RiderRepository(object):
         for rider in riders:
             self.get_rider_id_from_name(rider.name)
             self.team_db.get_team_id_from_name(rider.team)
+
+    def change_riders_country(self, riders: list[Rider]) -> None:
+        with self.connection.cursor() as cursor:
+            for rider in riders:
+                sql = "UPDATE riders SET country=%s WHERE id=%s"
+                cursor.execute(sql, (rider.country, rider.rider_id))
+            self.connection.commit()

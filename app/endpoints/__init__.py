@@ -9,10 +9,10 @@ from app.endpoints.leagues import Leagues, Memberships
 from app.endpoints.lineups import Lineups
 from app.endpoints.points import Points
 from app.endpoints.questions import Questions
-from app.endpoints.riders import Riders
+from app.endpoints.rider_synonyms import RiderSynonyms
+from app.endpoints.riders import Riders, RidersCountry
 from app.endpoints.standings import Standings
 from app.endpoints.stats import Stats
-from app.endpoints.rider_synonyms import RiderSynonyms
 from app.endpoints.team_synonyms import TeamSynonyms
 
 api = Api(app)
@@ -20,7 +20,9 @@ api = Api(app)
 api.add_resource(Competitions, "/competitions")
 api.add_resource(Leagues, "/leagues")
 api.add_resource(Memberships, "/memberships")
-api.add_resource(Riders, "/riders/<string:competition_code>/<int:league_id>", "/riders/<string:competition_code>")
+api.add_resource(Riders, "/riders", "/riders/<string:competition_code>/<int:league_id>",
+                 "/riders/<string:competition_code>")
+api.add_resource(RidersCountry, "/riders_country")
 api.add_resource(Lineups, "/lineups/<string:competition_code>/<int:league_id>",
                  "/lineups/<string:competition_code>/<int:league_id>/<int:stage>")
 api.add_resource(Points, "/points/<string:competition_code>/<int:stage>", "/points/<string:competition_code>")
