@@ -44,9 +44,7 @@ class RiderRepository(object):
     def get_all_riders(self) -> list[Rider]:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
-                  "riders.country as country, riders.img as img, riders.link as link, " \
-                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
-                  "rider_inscriptions.ideal as ideal " \
+                  "riders.country as country, riders.img as img, riders.link as link " \
                   "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships " \
                   "ON (" \
                   "  riders.rider_name_id=rider_names.id " \
