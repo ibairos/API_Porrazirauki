@@ -78,7 +78,7 @@ class PointUpdater(object):
         for result in results:
             rider_id: int = self.riders_db.get_rider_id_from_name(result.name)
             rider: Rider = self.riders_db.get_rider_from_id(rider_id)
-            if rider.name == "XXXX":  # TODO implement check for basqueness
+            if rider.country == "Basque Country":
                 return [PointsItem(rider_id, -1, points_per_result.FINAL_FIRST_BASQUE[0])]
         return []
 
