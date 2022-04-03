@@ -62,7 +62,7 @@ class Competitions(Resource):
 
         competition = Competition.from_external_model(request.json["competition"])
         try:
-            self.db.create_competition(competition)
+            self.db.modify_competition(competition)
         except CompetitionDoesNotExistException as e:
             return e.to_api_output()
 

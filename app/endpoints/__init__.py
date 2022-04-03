@@ -25,7 +25,7 @@ api.add_resource(Riders, "/riders", "/riders/<string:competition_code>/<int:leag
 api.add_resource(RidersCountry, "/riders_country")
 api.add_resource(Lineups, "/lineups/<string:competition_code>/<int:league_id>",
                  "/lineups/<string:competition_code>/<int:league_id>/<int:stage>")
-api.add_resource(Points, "/points/<string:competition_code>/<int:stage>", "/points/<string:competition_code>")
+api.add_resource(Points, "/points/<string:competition_code>", "/points/<string:competition_code>/<int:stage>")
 api.add_resource(Questions, "/questions/<string:competition_code>",
                  "/questions/<string:competition_code>/<int:league_id>")
 api.add_resource(Answers, "/answers/<string:competition_code>", "/answers/<string:competition_code>/<int:league_id>")

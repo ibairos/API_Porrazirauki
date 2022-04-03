@@ -105,7 +105,7 @@ class RiderRepository(object):
             synonym_result = cursor.fetchone()
             if synonym_result is not None:
                 return synonym_result["id"]
-            raise RiderNotFoundException()
+            raise RiderNotFoundException("Rider not found by name: {name}".format(name=rider_name))
 
     def get_rider_from_id(self, rider_id: int) -> Rider:
         with self.connection.cursor() as cursor:
@@ -125,7 +125,7 @@ class RiderRepository(object):
             cursor.execute(sql, (rider_id,))
             db_rider = cursor.fetchone()
             if db_rider is None:
-                raise RiderNotFoundException()
+                raise RiderNotFoundException("Rider not found by id: {id}".format(id=rider_id))
             else:
                 return Rider.from_db_object(db_rider)
 

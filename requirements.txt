@@ -1,10 +1,9 @@
 Deprecated>=1.2.13
-Flask==2.1.0
+Flask==2.1.1
 Flask-RESTful>=0.3.9
 PyMySQL>=1.0.2
 python-dotenv==0.20.0
-pcs-utils>=0.0.5
-dotenv>=0.0.5
+pcs-utils>=0.0.7
 Flask-SSLify>=0.1.5
 Flask-CORS>=3.0.10
 pyjarowinkler>=1.8

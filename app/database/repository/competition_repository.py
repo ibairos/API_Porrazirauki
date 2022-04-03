@@ -1,4 +1,5 @@
 import pymysql
+
 from app.database import DBAdapter
 from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
 from app.model.competition import Competition
@@ -55,7 +56,25 @@ class CompetitionRepository(object):
             if result is None:
                 raise CompetitionDoesNotExistException
             sql = "UPDATE competitions " \
-                  "SET state=%s " \
+                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, last_stage=%s, updating=%s, logo_url=%s " \
                   "WHERE code=%s"
-            cursor.execute(sql, (edited_competition.state, edited_competition.code))
+            cursor.execute(sql, (
+                edited_competition.name, edited_competition.year, edited_competition.state, edited_competition.code,
+                edited_competition.number_of_stages, edited_competition.short_name, edited_competition.last_stage,
+                edited_competition.updating, edited_competition.logo_url, edited_competition.code))
+            self.connection.commit()
+
+    def set_last_stage(self, competition_code: str, stage: int):
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id " \
+                  "FROM competitions " \
+                  "WHERE code=%s"
+            cursor.execute(sql, (competition_code,))
+            result = cursor.fetchone()
+            if result is None:
+                raise CompetitionDoesNotExistException
+            sql = "UPDATE competitions " \
+                  "SET last_stage=%s " \
+                  "WHERE code=%s"
+            cursor.execute(sql, (stage, competition_code))
             self.connection.commit()
