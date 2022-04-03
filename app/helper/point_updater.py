@@ -1,5 +1,4 @@
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.exception import RiderNotFoundException
 from app.database.repository.pcs_repository import PCSRepository
 from app.database.repository.point_repository import PointRepository
 from app.database.repository.rider_repository import RiderRepository
@@ -28,6 +27,7 @@ class PointUpdater(object):
         else:
             points = []
         self.points_db.add_points(points, competition.code)
+        self.comp_db.set_last_stage(competition.code, stage)
 
     def refresh(self, competition_code: str) -> None:
         self.points_db.update_points(competition_code)
@@ -70,7 +70,7 @@ class PointUpdater(object):
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
 
     def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
-        points: int = points[result.position + 1]
+        points: int = points[result.position - 1]
         rider_id = self.riders_db.get_rider_id_from_name(result.name)
         return PointsItem(rider_id, stage, points)
 
