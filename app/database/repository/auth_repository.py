@@ -78,3 +78,12 @@ class AuthRepository(object):
             sql = "SELECT id FROM users WHERE uid=%s"
             cursor.execute(sql, (uid,))
             return len(cursor.fetchall()) > 0
+
+    def get_users(self, league_id: int) -> list[User]:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT name, email, uid " \
+                  "FROM users JOIN user_memberships " \
+                  "ON users.id = user_memberships.id " \
+                  "WHERE user_memberships.league_id=%s"
+            cursor.execute(sql, (league_id,))
+            return list(map(lambda c: User.from_db_object(c), cursor.fetchall()))
