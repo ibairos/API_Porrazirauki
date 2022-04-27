@@ -31,3 +31,13 @@ class LeagueNotFoundException(Exception):
         return make_response(json.dumps({
             "description": "League does not exist"
         }), self.status_code)
+
+
+class LeagueAlreadyExistsException(Exception):
+    def __init__(self):
+        self.status_code = 409
+
+    def to_api_output(self) -> Response:
+        return make_response(json.dumps({
+            "description": "League already exists"
+        }), self.status_code)

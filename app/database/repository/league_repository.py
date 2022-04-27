@@ -1,5 +1,6 @@
 from app.database import DBAdapter
-from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException
+from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException, \
+    LeagueAlreadyExistsException
 from app.model import League
 
 
@@ -12,6 +13,12 @@ class LeagueRepository(object):
             sql = "SELECT * FROM leagues"
             cursor.execute(sql)
             return list(map(lambda c: League.from_db_object(c), cursor.fetchall()))
+
+    def get_league(self, league_id: int) -> League:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT * FROM leagues WHERE id=%s"
+            cursor.execute(sql, (league_id,))
+            return League.from_db_object(cursor.fetchone())
 
     def get_memberships(self, token: str) -> list[League]:
         with self.connection.cursor() as cursor:
@@ -56,3 +63,25 @@ class LeagueRepository(object):
                   "WHERE id=%s"
             cursor.execute(sql, (league_id,))
             return cursor.fetchone() is not None
+
+    def league_exists_by_name(self, name: str) -> bool:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id " \
+                  "FROM leagues " \
+                  "WHERE name=%s"
+            cursor.execute(sql, (name,))
+            return cursor.fetchone() is not None
+
+    def create_league(self, token: str, league: League) -> int:
+        if self.league_exists_by_name(league.name):
+            raise LeagueAlreadyExistsException()
+        with self.connection.cursor() as cursor:
+            sql = "INSERT INTO leagues " \
+                  "(name, private, password, members, creation_date, last_sign_in_date) " \
+                  "VALUES " \
+                  "(%s, %s, %s, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            cursor.execute(sql, (league.name, league.private, league.password))
+            self.connection.commit()
+            league_id: int = cursor.lastrowid
+            self.create_membership(token, league_id)
+            return league_id
