@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS leagues (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(100) COLLATE utf8_bin,
   private BOOLEAN,
+  password VARCHAR(1000),
   members INT,
   creation_date VARCHAR(40),
   last_sign_in_date VARCHAR(40)
