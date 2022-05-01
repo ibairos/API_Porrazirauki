@@ -47,8 +47,8 @@ class QuestionRepository(object):
     def add_question(self, competition_code: str, question: Question) -> None:
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO questions (competition_id, text, state) " \
-                  "VALUES ((SELECT id FROM competitions WHERE code=%s), %s, %s)"
-            cursor.execute(sql, (competition_code, question.text, question.state))
+                  "VALUES ((SELECT id FROM competitions WHERE code=%s), %s, 'NOT_ANSWERED')"
+            cursor.execute(sql, (competition_code, question.text))
             question_id = cursor.lastrowid
             for answer in question.answers:
                 sql = "INSERT INTO answers (question_id, text) " \

@@ -47,4 +47,4 @@ class RiderNameRepository(object):
         for key, rider_synonym in rider_synonyms.items():
             rider_synonym.distance = distance.get_jaro_distance(name, key, winkler=True, scaling=0.01)
         ordered_synonyms = sorted(rider_synonyms.values(), key=lambda s: s.distance, reverse=True)
-        return ordered_synonyms[0:25]
+        return ordered_synonyms[0:100]
