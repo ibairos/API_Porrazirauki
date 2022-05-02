@@ -1,7 +1,8 @@
 from app.database import DBAdapter
 from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException, \
     LeagueAlreadyExistsException
-from app.model import League
+from app.database.repository.exception.league_exceptions import WrongPasswordException
+from app.model import League, league
 
 
 class LeagueRepository(object):
@@ -31,18 +32,14 @@ class LeagueRepository(object):
             cursor.execute(sql, (token,))
             return list(map(lambda c: League.from_db_object(c), cursor.fetchall()))
 
-    def create_membership(self, token: str, league_id: int) -> None:
-        with self.connection.cursor() as cursor:
-            if self.user_in_league(token, league_id):
-                raise UserAlreadyInLeagueException()
-            if not self.league_exists(league_id):
-                raise LeagueNotFoundException()
-            sql = "INSERT INTO user_memberships " \
-                  "(user_id, league_id) " \
-                  "VALUES " \
-                  "((SELECT id FROM users WHERE token=%s), %s)"
-            cursor.execute(sql, (token, league_id))
-            self.connection.commit()
+    def create_membership(self, token: str, league_id: int, password: str) -> None:
+        if self.user_in_league(token, league_id):
+            raise UserAlreadyInLeagueException()
+        if not self.league_exists(league_id):
+            raise LeagueNotFoundException()
+        if not self.user_authorized_to_join(league_id, password):
+            raise WrongPasswordException()
+        self.add_membership(token, league_id)
 
     def user_in_league(self, token: str, league_id: int) -> bool:
         with self.connection.cursor() as cursor:
@@ -85,3 +82,18 @@ class LeagueRepository(object):
             league_id: int = cursor.lastrowid
             self.create_membership(token, league_id)
             return league_id
+    
+    def add_membership(self, token: str, league_id: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "INSERT INTO user_memberships " \
+                  "(user_id, league_id) " \
+                  "VALUES " \
+                  "((SELECT id FROM users WHERE token=%s), %s)"
+            cursor.execute(sql, (token, league_id))
+            self.connection.commit()
+
+    def user_authorized_to_join(self, league_id: int, password: str) -> bool:
+        league = self.get_league(league_id)
+        if league.private and password != league.password:
+            return False
+        return True

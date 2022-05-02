@@ -41,3 +41,12 @@ class LeagueAlreadyExistsException(Exception):
         return make_response(json.dumps({
             "description": "League already exists"
         }), self.status_code)
+
+class WrongPasswordException(Exception):
+    def __init__(self):
+        self.status_code = 401
+
+    def to_api_output(self) -> Response:
+        return make_response(json.dumps({
+            "description": "Wrong password"
+        }), self.status_code)
