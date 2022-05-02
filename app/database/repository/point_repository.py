@@ -27,7 +27,7 @@ class PointRepository(object):
                 cursor.execute(sql, (point_item.rider_id, competition_code, point_item.stage, point_item.points))
             self.connection.commit()
 
-    def update_points(self, competition_code) -> None:
+    def update_points(self, competition_code: str) -> None:
         riders = self.rider_db.get_riders_by_competition(competition_code)
         with self.connection.cursor() as cursor:
             for rider in riders:
@@ -55,4 +55,10 @@ class PointRepository(object):
                       "    AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
                       ")"
                 cursor.execute(sql, (points, rider.rider_id, competition_code))
+            self.connection.commit()
+
+    def delete_points(self, competition_code: str, stage: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "DELETE FROM points WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s) AND stage=%s"
+            cursor.execute(sql, (competition_code, stage))
             self.connection.commit()
