@@ -61,14 +61,13 @@ class TeamRepository(object):
             self.connection.commit()
             return cursor.lastrowid
 
-    def get_rider_membership_id(self, rider_id: int, team_id: int, competition_code: str) -> int:
+    def get_rider_membership_id(self, rider_id: int, competition_code: str) -> int:
         with self.connection.cursor() as cursor:
             sql = "SELECT id FROM rider_memberships " \
                   "WHERE " \
                   "  rider_id=%s " \
-                  "  AND team_id=%s " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (rider_id, team_id, competition_code))
+            cursor.execute(sql, (rider_id, competition_code))
             result = cursor.fetchone()
             if result is not None:
                 return result["id"]
@@ -83,3 +82,9 @@ class TeamRepository(object):
                 synonyms = self.team_name_db.calculate_team_synonyms(team_name)
                 team_synonyms.append(TeamAndSynonyms(team_name, synonyms))
         return team_synonyms
+
+    def delete_rider_membership(self, membership_id: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "DELETE FROM rider_memberships WHERE id=%s"
+            cursor.execute(sql, (membership_id,))
+            self.connection.commit()

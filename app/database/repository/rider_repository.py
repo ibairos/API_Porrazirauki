@@ -1,8 +1,11 @@
 import json
 
 from app.database import DBAdapter
+from app.database.repository import riders_poll_repository
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
+from app.database.repository.exception.rider_exceptions import RiderInscriptionNotFoundException
 from app.database.repository.rider_name_repository import RiderNameRepository
+from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository
 from app.model import Rider
 from app.model import RiderAndSynonyms
@@ -13,6 +16,7 @@ class RiderRepository(object):
         self.connection = DBAdapter().connection
         self.team_db = TeamRepository()
         self.rider_name_db = RiderNameRepository()
+        self.polls_db = RidersPollRepository()
 
     def get_riders_by_competition_and_user(self, token: str, competition_code: str) -> list[Rider]:
         all_riders = self.get_riders_by_competition(competition_code)
@@ -72,17 +76,24 @@ class RiderRepository(object):
             return list(map(lambda c: c["id"], cursor.fetchall()))
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
+        new_rider_ids = set()
         for rider in riders:
             team_id = self.team_db.get_team_id_from_name(rider.team)
             try:
                 rider_id = self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
                 rider_id = self.create_rider(rider)
+            new_rider_ids.add(rider_id)
             try:
-                membership_id = self.team_db.get_rider_membership_id(rider_id, team_id, competition_code)
+                membership_id = self.team_db.get_rider_membership_id(rider_id, competition_code)
             except RiderMembershipNotFoundException:
                 membership_id = self.team_db.add_rider_membership(rider_id, team_id, competition_code)
-            self.register_rider_for_competition(membership_id, rider.value)
+            try:
+                self.get_rider_inscription_id(membership_id)
+            except RiderInscriptionNotFoundException:
+                self.register_rider_for_competition(membership_id, rider.value)
+        old_riders = list(filter(lambda x: x.rider_id not in new_rider_ids, self.get_riders_by_competition(competition_code)))
+        self.deregister_riders(old_riders, competition_code)
 
     def get_rider_id_from_name(self, rider_name: str) -> int:
         with self.connection.cursor() as cursor:
@@ -135,6 +146,16 @@ class RiderRepository(object):
                   "VALUES (%s, %s, 0, FALSE)"
             cursor.execute(sql, (membership_id, rider_value))
             self.connection.commit()
+    
+    def get_rider_inscription_id(self, membership_id: int) -> int:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id FROM rider_inscriptions WHERE rider_membership_id=%s"
+            cursor.execute(sql, (membership_id,))
+            inscription_id = cursor.fetchone()
+            if inscription_id is None:
+                raise RiderInscriptionNotFoundException(
+                    "Rider inscription not found for membership {membership_id}".format(membership_id=membership_id))
+            return inscription_id["id"]
 
     def create_rider(self, rider: Rider) -> int:
         rider_name_id = self.rider_name_db.create_rider_name(rider.name)
@@ -164,4 +185,18 @@ class RiderRepository(object):
             for rider in riders:
                 sql = "UPDATE riders SET country=%s WHERE id=%s"
                 cursor.execute(sql, (rider.country, rider.rider_id))
+            self.connection.commit()
+
+    def deregister_riders(self, riders: list[Rider], competition_code: str) -> None:
+        for rider in riders:
+            membership_id = self.team_db.get_rider_membership_id(rider.rider_id, competition_code)
+            inscription_id = self.get_rider_inscription_id(membership_id)
+            self.polls_db.delete_rider_inscription_polls(inscription_id)
+            self.delete_rider_inscription(inscription_id)
+            self.team_db.delete_rider_membership(membership_id)
+
+    def delete_rider_inscription(self, rider_inscription_id: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "DELETE FROM rider_inscriptions WHERE id=%s"
+            cursor.execute(sql, (rider_inscription_id,))
             self.connection.commit()
