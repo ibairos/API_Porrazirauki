@@ -105,6 +105,12 @@ class RidersPollRepository(object):
             cursor.execute(sql, (token, competition_code))
             self.connection.commit()
 
+    def delete_rider_inscription_polls(self, rider_inscription_id: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "DELETE FROM riders_poll WHERE rider_inscription_id=%s"
+            cursor.execute(sql, (rider_inscription_id,))
+            self.connection.commit()
+
     @staticmethod
     def calculate_user_points(lineups: list[Rider]) -> int:
         return reduce((lambda x, y: x + y), list(map(lambda l: l.points, lineups)))
