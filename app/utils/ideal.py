@@ -2,6 +2,9 @@ from app.model import Rider
 
 
 def fetch_ideal_team(riders: list[Rider], no_of_items=176, max_items=12, max_weight=1500) -> list[Rider]:
+    if len(list(filter(lambda x: x.points > 0, riders))) == 0:
+        return []
+
     def riders2arrays():
         weights_arr = list()
         items_arr = list()
