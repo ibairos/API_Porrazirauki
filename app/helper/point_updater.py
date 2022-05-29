@@ -1,3 +1,5 @@
+import json
+
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.pcs_repository import PCSRepository
 from app.database.repository.point_repository import PointRepository
@@ -52,15 +54,15 @@ class PointUpdater(object):
         return [*stage_points, *stage_gc_points]
 
     def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        final_gc_results = self.results_db.get_final_gc_results(competition)
+        final_gc_results = self.results_db.get_final_gc_results(competition)[0:25]
         final_gc_points = self.get_points_for_results(final_gc_results, stage, points_per_result.FINAL_GC)
         final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
                                                          points_per_result.FINAL_GREEN)
-        final_youth_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+        final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
                                                          points_per_result.FINAL_YOUTH)
-        final_kom_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+        final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
                                                        points_per_result.FINAL_KOM)
-        final_teams_points = self.get_points_for_results(self.results_db.get_final_gc_results(competition), stage,
+        final_teams_points = self.get_points_for_results(self.results_db.get_final_teams_results(competition), stage,
                                                          points_per_result.FINAL_TEAMS)
         final_first_basque_points = self.get_first_basque_points(final_gc_results)
         return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
@@ -70,23 +72,23 @@ class PointUpdater(object):
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
 
     def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
-        points: int = points[result.position - 1]
+        total_points: int = points[result.position - 1]
         rider_id = self.riders_db.get_rider_id_from_name(result.name)
-        return PointsItem(rider_id, stage, points)
+        return PointsItem(rider_id, stage, total_points)
 
     def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
         for result in results:
             rider_id: int = self.riders_db.get_rider_id_from_name(result.name)
             rider: Rider = self.riders_db.get_rider_from_id(rider_id)
             if rider.country == "Basque Country":
-                return [PointsItem(rider_id, -1, points_per_result.FINAL_FIRST_BASQUE[0])]
+                return [PointsItem(rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
         return []
 
     @staticmethod
     def get_stage_type(competition: Competition, stage: int, is_ttt: bool) -> StageType:
         if is_ttt:
             return StageType.TTT
-        elif stage == -1:
+        elif stage == 0:
             return StageType.GC
         elif stage == competition.number_of_stages:
             return StageType.LAST

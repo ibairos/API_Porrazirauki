@@ -50,6 +50,7 @@ class Answers(Resource):
         try:
             self.utils.assert_logged_in(auth_token)
             self.utils.assert_competition_exists(competition_code)
+            self.utils.assert_competition_not_started(competition_code)
             self.utils.assert_user_in_league(auth_token, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
@@ -73,7 +74,7 @@ class Answers(Resource):
         auth_token = args.get('x-auth-token')
         try:
             self.utils.assert_admin(auth_token)
-            self.utils.assert_competition_not_started(competition_code)
+            self.utils.assert_competition_started(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:

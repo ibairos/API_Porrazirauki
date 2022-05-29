@@ -70,7 +70,7 @@ class QuestionsPollRepository(object):
         with self.connection.cursor() as cursor:
             for selected_answer in selected_answers:
                 sql = "UPDATE questions SET answer_id=%s, state='ANSWERED' " \
-                      "WHERE question_id=%s AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+                      "WHERE id=%s AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
                 cursor.execute(sql, (selected_answer.answer_id, selected_answer.question_id, competition_code))
             self.connection.commit()
 
