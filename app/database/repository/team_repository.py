@@ -39,6 +39,29 @@ class TeamRepository(object):
                 return synonym_result["id"]
             raise TeamNotFoundException()
 
+    def get_team_id_from_name_and_year(self, team_name: str, year: int) -> int:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT teams.id as id " \
+                  "FROM teams JOIN team_names " \
+                  "ON (teams.team_name_id=team_names.id) " \
+                  "WHERE team_names.name=%s AND teams.year=%s"
+            cursor.execute(sql, (team_name, year))
+            preferred_name_result = cursor.fetchone()
+            if preferred_name_result is not None:
+                return preferred_name_result["id"]
+            sql = "SELECT teams.id as id " \
+                  "FROM teams JOIN team_names JOIN team_name_synonyms " \
+                  "ON (" \
+                  "  teams.team_name_id=team_names.id " \
+                  "  AND team_names.id=team_name_synonyms.preferred_name_id" \
+                  ") " \
+                  "WHERE team_name_synonyms.synonym=%s AND teams.year=%s"
+            cursor.execute(sql, (team_name, year))
+            synonym_result = cursor.fetchone()
+            if synonym_result is not None:
+                return synonym_result["id"]
+            raise TeamNotFoundException()
+
     def get_team_id_by_name_or_create(self, team_name: str) -> int:
         try:
             return self.get_team_id_from_name(team_name)
@@ -72,6 +95,15 @@ class TeamRepository(object):
             if result is not None:
                 return result["id"]
             raise RiderMembershipNotFoundException()
+
+    def get_rider_ids_from_membership(self, team_id: int, competition_code: str) -> list[int]:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT rider_id FROM rider_memberships " \
+                  "WHERE " \
+                  " team_id=%s " \
+                  " AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+            cursor.execute(sql, (team_id, competition_code))
+            return list(map(lambda r: r["rider_id"], cursor.fetchall()))
 
     def get_missing_synonyms(self, team_names: list[str]) -> list[TeamAndSynonyms]:
         team_synonyms = list()

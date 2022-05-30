@@ -1,9 +1,8 @@
-import json
-
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.pcs_repository import PCSRepository
 from app.database.repository.point_repository import PointRepository
 from app.database.repository.rider_repository import RiderRepository
+from app.database.repository.team_repository import TeamRepository
 from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
 from app.common import points_per_result
 
@@ -14,6 +13,7 @@ class PointUpdater(object):
         self.results_db = PCSRepository()
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
+        self.teams_db = TeamRepository()
 
     def update(self, competition_code: str, stage: int, is_ttt: bool) -> None:
         competition: Competition = self.comp_db.get_competition(competition_code)
@@ -23,7 +23,7 @@ class PointUpdater(object):
         elif stage_type == StageType.LAST:
             points = self.get_last_stage_points(competition, stage)
         elif stage_type == StageType.GC:
-            points = self.get_gc_points(competition, stage)
+            points = self.get_gc_points(competition)
         elif stage_type == StageType.TTT:
             points = self.get_stage_ttt_points(competition, stage)
         else:
@@ -53,20 +53,9 @@ class PointUpdater(object):
                                                       points_per_result.STAGE_TTT)
         return [*stage_points, *stage_gc_points]
 
-    def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        final_gc_results = self.results_db.get_final_gc_results(competition)[0:25]
-        final_gc_points = self.get_points_for_results(final_gc_results, stage, points_per_result.FINAL_GC)
-        final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
-                                                         points_per_result.FINAL_GREEN)
-        final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
-                                                         points_per_result.FINAL_YOUTH)
-        final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
-                                                       points_per_result.FINAL_KOM)
-        final_teams_points = self.get_points_for_results(self.results_db.get_final_teams_results(competition), stage,
-                                                         points_per_result.FINAL_TEAMS)
-        final_first_basque_points = self.get_first_basque_points(final_gc_results)
-        return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
-                *final_teams_points, *final_first_basque_points]
+    def get_gc_points(self, competition: Competition) -> list[PointsItem]:
+        final_teams_points = self.get_teams_points(self.results_db.get_final_teams_results(competition)[0], competition)
+        return final_teams_points
 
     def get_points_for_results(self, results: list[PCSRaceResult], stage: int, points: list[int]) -> list[PointsItem]:
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
@@ -75,6 +64,13 @@ class PointUpdater(object):
         total_points: int = points[result.position - 1]
         rider_id = self.riders_db.get_rider_id_from_name(result.name)
         return PointsItem(rider_id, stage, total_points)
+
+    def get_teams_points(self, team_result: PCSRaceResult, competition: Competition) -> list[PointsItem]:
+        team_id = self.teams_db.get_team_id_from_name_and_year(team_result.name, competition.year)
+        print(team_id)
+        rider_ids = self.teams_db.get_rider_ids_from_membership(team_id, competition.code)
+        print(rider_ids)
+        return list(map(lambda rid: PointsItem(rid, 0, points_per_result.FINAL_TEAMS[0]), rider_ids))
 
     def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
         for result in results:
