@@ -4,7 +4,6 @@ from app.database import DBAdapter
 from app.database.repository.rider_repository import RiderRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import StatsItem
-from app.utils import fetch_ideal_team
 
 
 class StatsRepository(object):
@@ -15,24 +14,18 @@ class StatsRepository(object):
 
     def get_stats(self, competition_code: str) -> list[StatsItem]:
         riders = self.rider_db.get_riders_by_competition(competition_code)
-        riders_map = dict()
-        for r in riders:
-            riders_map[r.rider_id] = r
-        for ideal_rider in fetch_ideal_team(riders, len(riders)):
-            riders_map[ideal_rider.rider_id].ideal = True if riders_map[ideal_rider.rider_id].points > 0 else False
-        stat_items = list()
-        for rider_id, rider in riders_map.items():
-            stat_items.append(StatsItem(
-                rider.ideal,
-                rider.name,
-                rider.team,
-                rider.country,
-                rider.points,
-                rider.value,
-                rider.points / rider.value,
-                self.get_picked_percentage(rider_id, competition_code)
-            ))
-        return stat_items
+        return list(map(lambda rider: StatsItem(
+            rider.ideal,
+            rider.name,
+            rider.team,
+            rider.country,
+            rider.points,
+            rider.value,
+            rider.points / rider.value,
+            self.get_picked_percentage(rider.rider_id, competition_code),
+            rider.img,
+            rider.link
+        ), riders))
 
     def get_picked_percentage(self, rider_id: int, competition_code: str, number_of_riders: int = 12) -> float:
         with self.connection.cursor() as cursor:

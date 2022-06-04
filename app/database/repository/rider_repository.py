@@ -200,3 +200,12 @@ class RiderRepository(object):
             sql = "DELETE FROM rider_inscriptions WHERE id=%s"
             cursor.execute(sql, (rider_inscription_id,))
             self.connection.commit()
+
+    def set_ideal_riders(self, riders: list[Rider], competition_code: str) -> None:
+        with self.connection.cursor() as cursor:
+            for rider in riders:
+                membership_id = self.team_db.get_rider_membership_id(rider.rider_id, competition_code)
+                inscription_id = self.get_rider_inscription_id(membership_id)
+                sql = "UPDATE rider_inscriptions SET ideal=%s WHERE id=%s"
+                cursor.execute(sql, (rider.ideal, inscription_id))
+            self.connection.commit()
