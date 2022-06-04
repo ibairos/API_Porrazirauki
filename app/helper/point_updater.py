@@ -5,6 +5,7 @@ from app.database.repository.rider_repository import RiderRepository
 from app.database.repository.team_repository import TeamRepository
 from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
 from app.common import points_per_result
+from app.utils import fetch_ideal_team
 
 
 class PointUpdater(object):
@@ -33,6 +34,7 @@ class PointUpdater(object):
 
     def refresh(self, competition_code: str) -> None:
         self.points_db.update_points(competition_code)
+        self.update_ideal_team(competition_code)
 
     def get_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
         stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
@@ -79,6 +81,15 @@ class PointUpdater(object):
             if rider.country == "Basque Country":
                 return [PointsItem(rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
         return []
+
+    def update_ideal_team(self, competition_code: str) -> None:
+        riders = self.riders_db.get_riders_by_competition(competition_code)
+        riders_map = dict()
+        for r in riders:
+            riders_map[r.rider_id] = r
+        for ideal_rider in fetch_ideal_team(riders, len(riders)):
+            riders_map[ideal_rider.rider_id].ideal = True if riders_map[ideal_rider.rider_id].points > 0 else False
+        self.riders_db.set_ideal_riders(list(riders_map.values()), competition_code)
 
     @staticmethod
     def get_stage_type(competition: Competition, stage: int, is_ttt: bool) -> StageType:
