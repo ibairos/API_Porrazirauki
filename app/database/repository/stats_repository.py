@@ -1,6 +1,7 @@
 import pymysql
 
 from app.database import DBAdapter
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.rider_repository import RiderRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import StatsItem
@@ -11,9 +12,11 @@ class StatsRepository(object):
         self.connection: pymysql.Connection = DBAdapter().connection
         self.riders_poll_db = RidersPollRepository()
         self.rider_db = RiderRepository()
+        self.comp_db = CompetitionRepository()
 
     def get_stats(self, competition_code: str) -> list[StatsItem]:
         riders = self.rider_db.get_riders_by_competition(competition_code)
+        competition_started = self.comp_db.get_competition(competition_code).state != "NOT_STARTED"
         return list(map(lambda rider: StatsItem(
             rider.ideal,
             rider.name,
@@ -22,7 +25,7 @@ class StatsRepository(object):
             rider.points,
             rider.value,
             rider.points / rider.value,
-            self.get_picked_percentage(rider.rider_id, competition_code),
+            self.get_picked_percentage(rider.rider_id, competition_code) if competition_started else None,
             rider.img,
             rider.link
         ), riders))
