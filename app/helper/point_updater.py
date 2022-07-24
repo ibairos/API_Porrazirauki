@@ -24,7 +24,7 @@ class PointUpdater(object):
         elif stage_type == StageType.LAST:
             points = self.get_last_stage_points(competition, stage)
         elif stage_type == StageType.GC:
-            points = self.get_gc_points(competition)
+            points = self.get_gc_points(competition, stage)
         elif stage_type == StageType.TTT:
             points = self.get_stage_ttt_points(competition, stage)
         else:
@@ -55,9 +55,19 @@ class PointUpdater(object):
                                                       points_per_result.STAGE_TTT)
         return [*stage_points, *stage_gc_points]
 
-    def get_gc_points(self, competition: Competition) -> list[PointsItem]:
+    def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
+        final_gc_results = self.results_db.get_final_gc_results(competition)
+        final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
+        final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
+                                                         points_per_result.FINAL_GREEN)
+        final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
+                                                         points_per_result.FINAL_YOUTH)
+        final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
+                                                       points_per_result.FINAL_KOM)
         final_teams_points = self.get_teams_points(self.results_db.get_final_teams_results(competition)[0], competition)
-        return final_teams_points
+        final_first_basque_points = self.get_first_basque_points(final_gc_results)
+        return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
+                *final_teams_points, *final_first_basque_points]
 
     def get_points_for_results(self, results: list[PCSRaceResult], stage: int, points: list[int]) -> list[PointsItem]:
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
@@ -69,9 +79,7 @@ class PointUpdater(object):
 
     def get_teams_points(self, team_result: PCSRaceResult, competition: Competition) -> list[PointsItem]:
         team_id = self.teams_db.get_team_id_from_name_and_year(team_result.name, competition.year)
-        print(team_id)
         rider_ids = self.teams_db.get_rider_ids_from_membership(team_id, competition.code)
-        print(rider_ids)
         return list(map(lambda rid: PointsItem(rid, 0, points_per_result.FINAL_TEAMS[0]), rider_ids))
 
     def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
@@ -87,9 +95,9 @@ class PointUpdater(object):
         riders_map = dict()
         for r in riders:
             riders_map[r.rider_id] = r
-        for ideal_rider in fetch_ideal_team(riders, len(riders)):
-            riders_map[ideal_rider.rider_id].ideal = True if riders_map[ideal_rider.rider_id].points > 0 else False
-        self.riders_db.set_ideal_riders(list(riders_map.values()), competition_code)
+        ideal_riders = fetch_ideal_team(riders, len(riders))
+        self.riders_db.unset_ideal_riders(competition_code)
+        self.riders_db.set_ideal_riders(ideal_riders, competition_code)
 
     @staticmethod
     def get_stage_type(competition: Competition, stage: int, is_ttt: bool) -> StageType:
