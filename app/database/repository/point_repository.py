@@ -59,6 +59,14 @@ class PointRepository(object):
 
     def delete_points(self, competition_code: str, stage: int) -> None:
         with self.connection.cursor() as cursor:
-            sql = "DELETE FROM points WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s) AND stage=%s"
+            sql = "DELETE FROM points " \
+                  "WHERE rider_inscription_id " \
+                  "IN (" \
+                  " SELECT rider_inscriptions.id " \
+                  " FROM rider_inscriptions JOIN rider_memberships " \
+                  " ON rider_inscriptions.rider_membership_id = rider_memberships.id" \
+                  " WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
+                  ")" \
+                  " AND stage=%s"
             cursor.execute(sql, (competition_code, stage))
             self.connection.commit()

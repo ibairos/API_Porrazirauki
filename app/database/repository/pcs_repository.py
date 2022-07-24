@@ -29,7 +29,7 @@ class PCSRepository(object):
 
     @staticmethod
     def get_final_gc_results(competition: Competition) -> list[PCSRaceResult]:
-        scraped_results = pcs_scraper.scrap_final_gc(competition.get_pcs_competition_code(), competition.year)
+        scraped_results = pcs_scraper.scrap_final_gc(competition.get_pcs_competition_code(), competition.year, 50)
         return list(map(lambda t: PCSRaceResult.from_external_model(t), scraped_results))
 
     @staticmethod
@@ -50,4 +50,4 @@ class PCSRepository(object):
     @staticmethod
     def get_final_teams_results(competition: Competition) -> list[PCSRaceResult]:
         scraped_results = pcs_scraper.scrap_final_teams(competition.get_pcs_competition_code(), competition.year)
-        return list(map(lambda t: PCSRaceResult.from_external_model(t), scraped_results))
+        return list(map(lambda t: PCSRaceResult.from_external_model(t, False), scraped_results))

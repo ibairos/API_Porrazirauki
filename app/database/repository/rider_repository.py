@@ -206,6 +206,15 @@ class RiderRepository(object):
             for rider in riders:
                 membership_id = self.team_db.get_rider_membership_id(rider.rider_id, competition_code)
                 inscription_id = self.get_rider_inscription_id(membership_id)
-                sql = "UPDATE rider_inscriptions SET ideal=%s WHERE id=%s"
-                cursor.execute(sql, (rider.ideal, inscription_id))
+                sql = "UPDATE rider_inscriptions SET ideal=TRUE WHERE id=%s"
+                cursor.execute(sql, (inscription_id,))
+            self.connection.commit()
+
+    def unset_ideal_riders(self, competition_code: str) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE rider_inscriptions JOIN rider_memberships " \
+                  "ON rider_inscriptions.rider_membership_id = rider_memberships.id " \
+                  "SET rider_inscriptions.ideal=FALSE " \
+                  "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+            cursor.execute(sql, (competition_code,))
             self.connection.commit()
