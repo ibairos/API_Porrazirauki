@@ -1,7 +1,4 @@
-import json
-
 from app.database import DBAdapter
-from app.database.repository import riders_poll_repository
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
 from app.database.repository.exception.rider_exceptions import RiderInscriptionNotFoundException
 from app.database.repository.rider_name_repository import RiderNameRepository
@@ -78,7 +75,7 @@ class RiderRepository(object):
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
         new_rider_ids = set()
         for rider in riders:
-            team_id = self.team_db.get_team_id_from_name(rider.team)
+            team_id = self.team_db.get_team_id_from_name(rider.team, competition_code)
             try:
                 rider_id = self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
@@ -175,10 +172,10 @@ class RiderRepository(object):
                 rider_synonyms.append(RiderAndSynonyms(rider.name, synonyms))
         return rider_synonyms
 
-    def assert_rider_and_team_names_present(self, riders: list[Rider]) -> None:
+    def assert_rider_and_team_names_present(self, riders: list[Rider], competition_code: str) -> None:
         for rider in riders:
             self.get_rider_id_from_name(rider.name)
-            self.team_db.get_team_id_from_name(rider.team)
+            self.team_db.get_team_id_from_name(rider.team, competition_code)
 
     def change_riders_country(self, riders: list[Rider]) -> None:
         with self.connection.cursor() as cursor:

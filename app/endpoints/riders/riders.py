@@ -63,7 +63,7 @@ class Riders(Resource):
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         try:
-            self.db.assert_rider_and_team_names_present(riders)
+            self.db.assert_rider_and_team_names_present(riders, competition_code)
         except RiderNotFoundException as e:
             return e.to_api_output()
         except TeamNotFoundException as e:

@@ -18,11 +18,12 @@ class TeamSynonyms(Resource):
         self.names_db = TeamNameRepository()
         self.utils = EndpointUtils()
 
-    def post(self):
+    def post(self, competition_code: str):
         args = parser.parse_args()
         auth_token = args.get('x-auth-token')
         try:
             self.utils.assert_admin(auth_token)
+            self.utils.assert_competition_not_started(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()
         if not request.is_json:
@@ -32,7 +33,7 @@ class TeamSynonyms(Resource):
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         team_names = list({rider.team for rider in riders})
 
-        team_synonyms = self.teams_db.get_missing_synonyms(team_names)
+        team_synonyms = self.teams_db.get_missing_synonyms(team_names, competition_code)
         return self.utils.success_response(json.dumps(
             [team_synonym.get_external_model() for team_synonym in team_synonyms]
         ))
