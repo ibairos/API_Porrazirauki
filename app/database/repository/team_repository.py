@@ -1,7 +1,7 @@
 from app.database import DBAdapter
 from app.database.repository.exception import TeamNotFoundException, RiderMembershipNotFoundException
 from app.database.repository.team_name_repository import TeamNameRepository
-from app.model import Team, TeamAndSynonyms, Rider
+from app.model import Team, TeamAndSynonyms
 
 
 class TeamRepository(object):
@@ -16,24 +16,32 @@ class TeamRepository(object):
             cursor.execute(sql)
             return list(map(lambda c: Team.from_db_object(c), cursor.fetchall()))
 
-    def get_team_id_from_name(self, team_name: str) -> int:
+    def get_team_id_from_name(self, team_name: str, competition_code: str) -> int:
         with self.connection.cursor() as cursor:
             sql = "SELECT teams.id as id " \
-                  "FROM teams JOIN team_names " \
-                  "ON (teams.team_name_id=team_names.id) " \
-                  "WHERE team_names.name=%s"
-            cursor.execute(sql, (team_name,))
+                  "FROM teams JOIN team_names JOIN rider_memberships " \
+                  "ON (" \
+                  "  teams.team_name_id = team_names.id " \
+                  "  AND teams.id = rider_memberships.team_id" \
+                  ") " \
+                  "WHERE " \
+                  "  team_names.name=%s " \
+                  "  AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+            cursor.execute(sql, (team_name, competition_code))
             preferred_name_result = cursor.fetchone()
             if preferred_name_result is not None:
                 return preferred_name_result["id"]
             sql = "SELECT teams.id as id " \
-                  "FROM teams JOIN team_names JOIN team_name_synonyms " \
+                  "FROM teams JOIN team_names JOIN team_name_synonyms JOIN rider_memberships " \
                   "ON (" \
                   "  teams.team_name_id=team_names.id " \
-                  "  AND team_names.id=team_name_synonyms.preferred_name_id" \
+                  "  AND team_names.id=team_name_synonyms.preferred_name_id " \
+                  "  AND teams.id = rider_memberships.team_id " \
                   ") " \
-                  "WHERE team_name_synonyms.synonym=%s"
-            cursor.execute(sql, (team_name,))
+                  "WHERE " \
+                  "  team_name_synonyms.synonym=%s" \
+                  "  AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
+            cursor.execute(sql, (team_name, competition_code))
             synonym_result = cursor.fetchone()
             if synonym_result is not None:
                 return synonym_result["id"]
@@ -62,9 +70,9 @@ class TeamRepository(object):
                 return synonym_result["id"]
             raise TeamNotFoundException()
 
-    def get_team_id_by_name_or_create(self, team_name: str) -> int:
+    def get_team_id_by_name_or_create(self, team_name: str, competition_code: str) -> int:
         try:
-            return self.get_team_id_from_name(team_name)
+            return self.get_team_id_from_name(team_name, competition_code)
         except TeamNotFoundException:
             return self.create_team(team_name)
 
@@ -105,11 +113,11 @@ class TeamRepository(object):
             cursor.execute(sql, (team_id, competition_code))
             return list(map(lambda r: r["rider_id"], cursor.fetchall()))
 
-    def get_missing_synonyms(self, team_names: list[str]) -> list[TeamAndSynonyms]:
+    def get_missing_synonyms(self, team_names: list[str], competition_code: str) -> list[TeamAndSynonyms]:
         team_synonyms = list()
         for team_name in team_names:
             try:
-                self.get_team_id_from_name(team_name)
+                self.get_team_id_from_name(team_name, competition_code)
             except TeamNotFoundException:
                 synonyms = self.team_name_db.calculate_team_synonyms(team_name)
                 team_synonyms.append(TeamAndSynonyms(team_name, synonyms))
