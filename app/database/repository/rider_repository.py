@@ -1,4 +1,5 @@
 from app.database import DBAdapter
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
 from app.database.repository.exception.rider_exceptions import RiderInscriptionNotFoundException
 from app.database.repository.rider_name_repository import RiderNameRepository
@@ -14,6 +15,7 @@ class RiderRepository(object):
         self.team_db = TeamRepository()
         self.rider_name_db = RiderNameRepository()
         self.polls_db = RidersPollRepository()
+        self.competitions_db = CompetitionRepository()
 
     def get_riders_by_competition_and_user(self, token: str, competition_code: str) -> list[Rider]:
         all_riders = self.get_riders_by_competition(competition_code)
@@ -74,8 +76,9 @@ class RiderRepository(object):
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
         new_rider_ids = set()
+        competition_year = self.competitions_db.get_competition(competition_code).year
         for rider in riders:
-            team_id = self.team_db.get_team_id_from_name(rider.team, competition_code)
+            team_id = self.team_db.get_team_id_from_name_and_year(rider.team, competition_year)
             try:
                 rider_id = self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
@@ -173,9 +176,10 @@ class RiderRepository(object):
         return rider_synonyms
 
     def assert_rider_and_team_names_present(self, riders: list[Rider], competition_code: str) -> None:
+        competition_year = self.competitions_db.get_competition(competition_code).year
         for rider in riders:
             self.get_rider_id_from_name(rider.name)
-            self.team_db.get_team_id_from_name(rider.team, competition_code)
+            self.team_db.get_team_id_from_name_and_year(rider.team, competition_year)
 
     def change_riders_country(self, riders: list[Rider]) -> None:
         with self.connection.cursor() as cursor:

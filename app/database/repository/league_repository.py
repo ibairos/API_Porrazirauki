@@ -69,18 +69,18 @@ class LeagueRepository(object):
             cursor.execute(sql, (name,))
             return cursor.fetchone() is not None
 
-    def create_league(self, token: str, league: League) -> int:
-        if self.league_exists_by_name(league.name):
+    def create_league(self, token: str, new_league: League) -> int:
+        if self.league_exists_by_name(new_league.name):
             raise LeagueAlreadyExistsException()
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO leagues " \
                   "(name, private, password, members, creation_date, last_sign_in_date) " \
                   "VALUES " \
                   "(%s, %s, %s, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-            cursor.execute(sql, (league.name, league.private, league.password))
+            cursor.execute(sql, (new_league.name, new_league.private, new_league.password))
             self.connection.commit()
             league_id: int = cursor.lastrowid
-            self.create_membership(token, league_id)
+            self.create_membership(token, league_id, new_league.password)
             return league_id
     
     def add_membership(self, token: str, league_id: int) -> None:
@@ -93,7 +93,7 @@ class LeagueRepository(object):
             self.connection.commit()
 
     def user_authorized_to_join(self, league_id: int, password: str) -> bool:
-        league = self.get_league(league_id)
-        if league.private and password != league.password:
+        league_to_join = self.get_league(league_id)
+        if league_to_join.private and password != league_to_join.password:
             return False
         return True

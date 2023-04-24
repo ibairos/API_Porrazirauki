@@ -7,3 +7,7 @@ pcs-utils>=0.0.10
 Flask-SSLify>=0.1.5
 Flask-CORS>=3.0.10
 pyjarowinkler>=1.8
+gunicorn>=20.1.0
+selenium>=4.8.2
+pyvirtualdisplay>=3.0
+supervisor>=4.2.5

@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS riders (
   id INT PRIMARY KEY AUTO_INCREMENT,
   rider_name_id INT,
   link VARCHAR(100),
-  img VARCHAR(100),
+  img VARCHAR(300),
   country VARCHAR(50),
   FOREIGN KEY (rider_name_id) REFERENCES rider_names (id)
 );
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS teams (
   id INT PRIMARY KEY AUTO_INCREMENT,
   team_name_id INT,
   link VARCHAR(100),
-  img VARCHAR(100),
+  img VARCHAR(300),
   year INT,
   FOREIGN KEY (team_name_id) REFERENCES team_names (id)
 );

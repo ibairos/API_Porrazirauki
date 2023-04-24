@@ -1,4 +1,5 @@
 from app.database import DBAdapter
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import TeamNotFoundException, RiderMembershipNotFoundException
 from app.database.repository.team_name_repository import TeamNameRepository
 from app.model import Team, TeamAndSynonyms
@@ -8,6 +9,7 @@ class TeamRepository(object):
     def __init__(self):
         self.connection = DBAdapter().connection
         self.team_name_db = TeamNameRepository()
+        self.competition_repository = CompetitionRepository()
 
     def get_teams(self) -> list[Team]:
         with self.connection.cursor() as cursor:
@@ -16,7 +18,7 @@ class TeamRepository(object):
             cursor.execute(sql)
             return list(map(lambda c: Team.from_db_object(c), cursor.fetchall()))
 
-    def get_team_id_from_name(self, team_name: str, competition_code: str) -> int:
+    def get_team_id_from_name_and_competition(self, team_name: str, competition_code: str) -> int:
         with self.connection.cursor() as cursor:
             sql = "SELECT teams.id as id " \
                   "FROM teams JOIN team_names JOIN rider_memberships " \
@@ -72,7 +74,7 @@ class TeamRepository(object):
 
     def get_team_id_by_name_or_create(self, team_name: str, competition_code: str) -> int:
         try:
-            return self.get_team_id_from_name(team_name, competition_code)
+            return self.get_team_id_from_name_and_competition(team_name, competition_code)
         except TeamNotFoundException:
             return self.create_team(team_name)
 
@@ -115,11 +117,12 @@ class TeamRepository(object):
 
     def get_missing_synonyms(self, team_names: list[str], competition_code: str) -> list[TeamAndSynonyms]:
         team_synonyms = list()
+        competition_year: int = self.competition_repository.get_competition(competition_code).year
         for team_name in team_names:
             try:
-                self.get_team_id_from_name(team_name, competition_code)
+                self.get_team_id_from_name_and_year(team_name, competition_year)
             except TeamNotFoundException:
-                synonyms = self.team_name_db.calculate_team_synonyms(team_name)
+                synonyms = self.team_name_db.calculate_team_synonyms(team_name, competition_year)
                 team_synonyms.append(TeamAndSynonyms(team_name, synonyms))
         return team_synonyms
 
