@@ -55,7 +55,7 @@ class AuthRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT id " \
                   "FROM users " \
-                  "WHERE token=%s AND id=2"
+                  "WHERE token=%s AND id=1"
             cursor.execute(sql, (token,))
             result = cursor.fetchone()
             return result is not None
