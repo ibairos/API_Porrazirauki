@@ -38,7 +38,7 @@ class Riders(Resource):
             except UserNotInLeagueException as e:
                 return e.to_api_output()
 
-            riders = self.db.get_riders_by_competition_and_user(auth_token, competition_code)
+            riders = self.db.get_riders_by_competition_and_user(auth_token, competition_code, league_id)
         else:
             riders = self.db.get_all_riders()
 

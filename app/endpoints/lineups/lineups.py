@@ -64,6 +64,6 @@ class Lineups(Resource):
         print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
-        self.db.save_user_lineups(auth_token, competition_code, riders)
+        self.db.save_user_lineups(auth_token, competition_code, league_id, riders)
 
         return self.utils.success_response()

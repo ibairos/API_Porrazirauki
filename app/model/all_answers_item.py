@@ -2,8 +2,8 @@ from app.model.user_answer import UserAnswer
 
 
 class AllAnswersItem(object):
-    def __init__(self, user_id: int, username: str, user_answers: list[UserAnswer], points):
-        self.user_id = user_id
+    def __init__(self, user_membership_id: int, username: str, user_answers: list[UserAnswer], points):
+        self.user_membership_id = user_membership_id
         self.username = username
         self.user_answers = user_answers
         self.points = points

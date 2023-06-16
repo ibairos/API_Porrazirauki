@@ -33,7 +33,7 @@ class Questions(Resource):
         except UserNotInLeagueException as e:
             return e.to_api_output()
 
-        questions = self.db.get_questions_by_competition_and_user(auth_token, competition_code)
+        questions = self.db.get_questions_by_competition_and_user(auth_token, league_id, competition_code)
 
         external_questions = list(map(lambda c: c.get_external_model(), questions))
         return self.utils.success_response(json.dumps(external_questions))
