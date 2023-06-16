@@ -18,7 +18,7 @@ class StandingsRepository(object):
         question_polls = self.questions_poll_db.get_all_answers(
             league_id, competition_code, self.questions_db.get_questions_by_competition(competition_code))
         for rider_poll in rider_polls:
-            questions_poll = list(filter(lambda p: p.user_id == rider_poll.user_id, question_polls))
+            questions_poll = list(filter(lambda p: p.user_membership_id == rider_poll.user_membership_id, question_polls))
             standings_items.append(StandingsItem(
                 position=0,
                 user=rider_poll.username,

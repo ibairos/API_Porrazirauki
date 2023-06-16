@@ -65,7 +65,7 @@ class Answers(Resource):
         print("Input: ", request.json)
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
-        self.db.save_user_answers(auth_token, competition_code, user_answers)
+        self.db.save_user_answers(auth_token, league_id, competition_code, user_answers)
 
         return self.utils.success_response()
 

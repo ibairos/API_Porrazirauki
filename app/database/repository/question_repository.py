@@ -8,9 +8,9 @@ class QuestionRepository(object):
     def __init__(self):
         self.connection: pymysql.Connection = DBAdapter().connection
 
-    def get_questions_by_competition_and_user(self, token: str, competition_code: str) -> list[Question]:
+    def get_questions_by_competition_and_user(self, token: str, league_id: int, competition_code: str) -> list[Question]:
         all_questions: list[Question] = self.get_questions_by_competition(competition_code)
-        selected_answers: dict[int, int] = self.get_selected_answers_by_user(token, competition_code)
+        selected_answers: dict[int, int] = self.get_selected_answers_by_user(token, league_id, competition_code)
         for question in all_questions:
             selected_answer_id = selected_answers.get(question.question_id)
             if selected_answer_id is not None:
@@ -35,13 +35,13 @@ class QuestionRepository(object):
             cursor.execute(sql, (question_id,))
             return list(map(lambda a: Answer.from_db_object(a), cursor.fetchall()))
 
-    def get_selected_answers_by_user(self, token: str, competition_code: str) -> dict[int, int]:
+    def get_selected_answers_by_user(self, token: str, league_id: int, competition_code: str) -> dict[int, int]:
         with self.connection.cursor() as cursor:
             sql = "SELECT question_id, answer FROM questions_poll " \
                   "WHERE " \
-                  "  user_id IN (SELECT id FROM users WHERE token=%s) " \
+                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s) AND league_id=%s) " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (token, competition_code))
+            cursor.execute(sql, (token, league_id, competition_code))
             return {int(answer["question_id"]): int(answer["answer"]) for answer in cursor.fetchall()}
 
     def add_question(self, competition_code: str, question: Question) -> None:
