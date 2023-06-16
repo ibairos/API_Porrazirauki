@@ -2,7 +2,7 @@ from app.database import DBAdapter
 from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException, \
     LeagueAlreadyExistsException
 from app.database.repository.exception.league_exceptions import WrongPasswordException
-from app.model import League, league
+from app.model import League
 
 
 class LeagueRepository(object):
@@ -31,6 +31,16 @@ class LeagueRepository(object):
                   "ORDER BY id ASC"
             cursor.execute(sql, (token,))
             return list(map(lambda c: League.from_db_object(c), cursor.fetchall()))
+
+    def get_user_membership(self, token: str, league_id: int) -> int:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id " \
+                  "FROM user_memberships " \
+                  "WHERE " \
+                  "  user_id IN (SELECT id FROM users WHERE token=%s)" \
+                  "  AND league_id=%s"
+            cursor.execute(sql, (token, league_id))
+            return cursor.fetchone()["id"]
 
     def create_membership(self, token: str, league_id: int, password: str) -> None:
         if self.user_in_league(token, league_id):
@@ -82,7 +92,7 @@ class LeagueRepository(object):
             league_id: int = cursor.lastrowid
             self.create_membership(token, league_id, new_league.password)
             return league_id
-    
+
     def add_membership(self, token: str, league_id: int) -> None:
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO user_memberships " \
