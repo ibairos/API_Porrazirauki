@@ -26,7 +26,7 @@ class NotificationRepository(object):
         notifications = list()
         for competition in list(filter(lambda c: c.state == "NOT_STARTED", competitions)):
             if not self.riders_poll_db.fetch_user_lineups(user_membership_id, competition.code):
-                notifications.append(Notification(NotificationCode.LINEUP_NOT_DONE, competition.code))
+                notifications.append(Notification(NotificationCode.LINEUP_NOT_DONE, competition))
         return notifications
 
     def get_questions_not_answered_notification(self, user_membership_id: int, competitions: list[Competition]) -> list[
@@ -34,5 +34,5 @@ class NotificationRepository(object):
         notifications = list()
         for competition in list(filter(lambda c: c.state == "NOT_STARTED", competitions)):
             if not self.questions_poll_db.fetch_user_answers(user_membership_id, competition.code):
-                notifications.append(Notification(NotificationCode.QUESTIONS_NOT_ANSWERED, competition.code))
+                notifications.append(Notification(NotificationCode.QUESTIONS_NOT_ANSWERED, competition))
         return notifications
