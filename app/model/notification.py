@@ -11,5 +11,5 @@ class Notification(object):
     def get_external_model(self) -> dict:
         return {
             "code": self.code.name,
-            "competition_code": self.competition_code
+            "competitionCode": self.competition_code
         }
