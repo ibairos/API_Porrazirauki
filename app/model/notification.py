@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+from app.model import Competition
 from app.model.notification_code import NotificationCode
 
 
 class Notification(object):
-    def __init__(self, code: NotificationCode, competition_code: str = None):
+    def __init__(self, code: NotificationCode, competition: Competition = None):
         self.code = code
-        self.competition_code = competition_code
+        self.competition = competition
 
     def get_external_model(self) -> dict:
         return {
             "code": self.code.name,
-            "competitionCode": self.competition_code
+            "competition": self.competition.get_external_model()
         }
