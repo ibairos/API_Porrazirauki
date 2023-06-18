@@ -8,6 +8,7 @@ from app.endpoints.competitions import Competitions
 from app.endpoints.leagues import Leagues, Memberships
 from app.endpoints.lineups import Lineups
 from app.endpoints.notifications import Notifications
+from app.endpoints.palmares import Palmares
 from app.endpoints.points import Points
 from app.endpoints.questions import Questions
 from app.endpoints.rider_synonyms import RiderSynonyms
@@ -40,3 +41,4 @@ api.add_resource(TeamSynonyms, "/team_synonyms", "/team_synonyms/<string:competi
 api.add_resource(Users, "/users/<int:league_id>")
 api.add_resource(ResetToken, "/reset_token/<string:uid>")
 api.add_resource(Notifications, "/notifications/<int:league_id>")
+api.add_resource(Palmares, "/palmares/<int:league_id>")
