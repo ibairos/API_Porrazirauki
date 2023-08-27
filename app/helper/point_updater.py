@@ -49,10 +49,10 @@ class PointUpdater(object):
         return [*stage_points]
 
     def get_stage_ttt_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
-                                                   points_per_result.STAGE_NORMAL)
-        stage_gc_points = self.get_points_for_results(self.results_db.get_stage_ttt_results(competition, stage), stage,
+        stage_points = self.get_points_for_results(self.results_db.get_stage_ttt_results(competition, stage), stage,
                                                       points_per_result.STAGE_TTT)
+        stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
+                                                      points_per_result.STAGE_GC)
         return [*stage_points, *stage_gc_points]
 
     def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
