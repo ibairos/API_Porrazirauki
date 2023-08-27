@@ -25,7 +25,7 @@ class PCSRepository(object):
     @staticmethod
     def get_stage_ttt_results(competition: Competition, stage: int) -> list[PCSRaceResult]:
         scraped_results = pcs_scraper.scrap_stage_ttt(competition.get_pcs_competition_code(), competition.year, stage)
-        return list(map(lambda t: PCSRaceResult.from_external_model(t), scraped_results))
+        return list(filter(lambda f: '<b>' not in f.name, map(lambda t: PCSRaceResult.from_external_model(t), scraped_results)))
 
     @staticmethod
     def get_final_gc_results(competition: Competition) -> list[PCSRaceResult]:
