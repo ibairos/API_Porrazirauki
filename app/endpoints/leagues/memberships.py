@@ -1,4 +1,3 @@
-from email.policy import default
 import hashlib
 import json
 
@@ -21,22 +20,20 @@ class Memberships(Resource):
 
     def get(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             return e.to_api_output()
 
-        memberships = self.db.get_memberships(auth_token)
+        memberships = self.db.get_memberships(uid)
 
         external_memberships = list(map(lambda c: c.get_external_model(), memberships))
         return self.utils.success_response(json.dumps(external_memberships))
 
     def put(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             return e.to_api_output()
         if not request.is_json:
@@ -46,7 +43,7 @@ class Memberships(Resource):
         league_id = request.json["league_id"]
         password = hashlib.sha256(dict(request.json).get("password", "").encode('utf-8')).hexdigest()
         try:
-            self.db.create_membership(auth_token, league_id, password)
+            self.db.create_membership(uid, league_id, password)
         except UserAlreadyInLeagueException as e:
             return e.to_api_output()
         except LeagueNotFoundException as e:

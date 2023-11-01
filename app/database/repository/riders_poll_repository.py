@@ -36,8 +36,8 @@ class RidersPollRepository(object):
             all_lineups.append(AllLineupsItem(registered_user["user_membership_id"], registered_user["username"], user_lineups, points))
         return all_lineups
 
-    def save_user_lineups(self, token: str, competition_code: str, league_id: int, riders: list[Rider]) -> None:
-        self.clear_user_lineups(token, league_id, competition_code)
+    def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider]) -> None:
+        self.clear_user_lineups(uid, league_id, competition_code)
         with self.connection.cursor() as cursor:
             for rider in riders:
                 sql = "INSERT INTO riders_poll " \
@@ -48,7 +48,7 @@ class RidersPollRepository(object):
                       ") " \
                       "VALUES " \
                       "(" \
-                      "  (SELECT id FROM user_memberships WHERE user_id=(SELECT id FROM users WHERE token=%s) AND league_id=%s), " \
+                      "  (SELECT id FROM user_memberships WHERE user_id=(SELECT id FROM users WHERE uid=%s) AND league_id=%s), " \
                       "  (SELECT id FROM competitions WHERE code=%s), " \
                       "  (" \
                       "    SELECT rider_inscriptions.id FROM riders JOIN rider_memberships JOIN rider_inscriptions " \
@@ -59,7 +59,7 @@ class RidersPollRepository(object):
                       "    WHERE riders.id=%s AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
                       "  )" \
                       ")"
-                cursor.execute(sql, (token, league_id, competition_code, rider.rider_id, competition_code))
+                cursor.execute(sql, (uid, league_id, competition_code, rider.rider_id, competition_code))
             self.connection.commit()
 
     def fetch_user_lineups(self, user_membership_id: int, competition_code: str) -> list[Rider]:
@@ -96,13 +96,13 @@ class RidersPollRepository(object):
             cursor.execute(sql, (rider_inscription_id, stage))
             return sum(list(map(lambda p: p["points"], cursor.fetchall())))
 
-    def clear_user_lineups(self, token: str, league_id: int, competition_code: str) -> None:
+    def clear_user_lineups(self, uid: str, league_id: int, competition_code: str) -> None:
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM riders_poll " \
                   "WHERE " \
-                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id=(SELECT id FROM users WHERE token=%s) AND league_id=%s) " \
+                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id=(SELECT id FROM users WHERE uid=%s) AND league_id=%s) " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (token, league_id, competition_code))
+            cursor.execute(sql, (uid, league_id, competition_code))
             self.connection.commit()
 
     def delete_rider_inscription_polls(self, rider_inscription_id: int) -> None:

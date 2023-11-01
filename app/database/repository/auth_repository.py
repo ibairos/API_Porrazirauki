@@ -19,44 +19,35 @@ class AuthRepository(object):
                   "(%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             cursor.execute(sql, (user.name, user.email, user.method, user.photo_url, user.uid, user.token))
             self.connection.commit()
-        self.log_user(user.token)
+        self.log_user(user.uid)
 
-    def log_user(self, token: str) -> None:
+    def log_user(self, uid: str) -> None:
         with self.connection.cursor() as cursor:
             sql = "UPDATE users " \
                   "SET sign_in_date=CURRENT_TIMESTAMP " \
-                  "WHERE token=%s"
-            cursor.execute(sql, (token,))
+                  "WHERE uid=%s"
+            cursor.execute(sql, (uid,))
             sql = "UPDATE leagues " \
                   "SET last_sign_in_date=CURRENT_TIMESTAMP " \
                   "WHERE id IN " \
-                  "(SELECT league_id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s))"
-            cursor.execute(sql, (token,))
+                  "(SELECT league_id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE uid=%s))"
+            cursor.execute(sql, (uid,))
             self.connection.commit()
 
-    def get_user(self, token: str) -> User:
+    def get_uid(self, token: str) -> str:
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, email, token " \
+            sql = "SELECT uid " \
                   "FROM users " \
                   "WHERE token=%s"
             cursor.execute(sql, (token,))
-            return User.from_db_object(cursor.fetchone())
+            return cursor.fetchone()["uid"]
 
-    def valid_token(self, token: str) -> bool:
+    def admin_user(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:
             sql = "SELECT id " \
                   "FROM users " \
-                  "WHERE token=%s"
-            cursor.execute(sql, (token,))
-            result = cursor.fetchone()
-            return result is not None
-
-    def admin_user(self, token: str) -> bool:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT id " \
-                  "FROM users " \
-                  "WHERE token=%s AND id=1"
-            cursor.execute(sql, (token,))
+                  "WHERE uid=%s AND id=1"
+            cursor.execute(sql, (uid,))
             result = cursor.fetchone()
             return result is not None
 
@@ -65,7 +56,7 @@ class AuthRepository(object):
             sql = "UPDATE users SET token=%s WHERE uid=%s"
             cursor.execute(sql, (new_token, uid))
             self.connection.commit()
-        self.log_user(new_token)
+        self.log_user(uid)
 
     def has_empty_token(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:

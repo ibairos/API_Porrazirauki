@@ -18,10 +18,9 @@ class Palmares(Resource):
 
     def get(self, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except LeagueNotFoundException as e:

@@ -19,9 +19,8 @@ class Leagues(Resource):
 
     def get(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             return e.to_api_output()
 
@@ -31,9 +30,8 @@ class Leagues(Resource):
 
     def put(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             return e.to_api_output()
         if not request.is_json:
@@ -42,7 +40,7 @@ class Leagues(Resource):
 
         league = League.from_external_model(request.json["league"])
         try:
-            league_id = self.db.create_league(auth_token, league)
+            league_id = self.db.create_league(uid, league)
         except LeagueAlreadyExistsException as e:
             return e.to_api_output()
         league = self.db.get_league(league_id)

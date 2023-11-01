@@ -12,21 +12,22 @@ class EndpointUtils(object):
         self.comp_db = CompetitionRepository()
         self.league_db = LeagueRepository()
 
-    def assert_logged_in(self, token: str) -> None:
-        self.assert_token_not_empty(token)
-        if not self.auth_db.valid_token(token):
+    def assert_logged_in(self, token: str) -> str:
+        self.assert_not_empty(token)
+        uid = self.auth_db.get_uid(token)
+        if not uid:
             raise UserNotLoggedInException()
+        return uid
 
-    def assert_admin(self, token: str) -> None:
-        self.assert_token_not_empty(token)
-        if not self.auth_db.admin_user(token):
+    def assert_admin(self, uid: str) -> None:
+        if not self.auth_db.admin_user(uid):
             raise UserNotAdminException()
 
     def assert_competition_exists(self, competition_code: str) -> None:
         self.comp_db.get_competition(competition_code)
 
-    def assert_user_in_league(self, token: str, league_id: int) -> None:
-        if not self.league_db.user_in_league(token, league_id):
+    def assert_user_in_league(self, uid: str, league_id: int) -> None:
+        if not self.league_db.user_in_league(uid, league_id):
             raise UserNotInLeagueException()
 
     def assert_competition_not_started(self, competition_code: str) -> None:
@@ -38,8 +39,8 @@ class EndpointUtils(object):
             raise CompetitionNotStartedException()
 
     @staticmethod
-    def assert_token_not_empty(token: str) -> None:
-        if token is None or token == "":
+    def assert_not_empty(string: str) -> None:
+        if string is None or string == "":
             raise UserNotLoggedInException()
 
     @staticmethod

@@ -21,16 +21,15 @@ class Riders(Resource):
 
     def get(self, competition_code: str = None, league_id: int = None):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             return e.to_api_output()
 
         if competition_code and league_id:
             try:
                 self.utils.assert_competition_exists(competition_code)
-                self.utils.assert_user_in_league(auth_token, league_id)
+                self.utils.assert_user_in_league(uid, league_id)
             except CompetitionDoesNotExistException as e:
                 return e.to_api_output()
             except LeagueNotFoundException as e:
@@ -38,7 +37,7 @@ class Riders(Resource):
             except UserNotInLeagueException as e:
                 return e.to_api_output()
 
-            riders = self.db.get_riders_by_competition_and_user(auth_token, competition_code, league_id)
+            riders = self.db.get_riders_by_competition_and_user(uid, competition_code, league_id)
         else:
             riders = self.db.get_all_riders()
 
@@ -47,9 +46,9 @@ class Riders(Resource):
 
     def put(self, competition_code: str):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_admin(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_admin(uid)
             self.utils.assert_competition_not_started(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()

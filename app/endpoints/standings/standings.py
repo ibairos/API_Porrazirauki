@@ -16,11 +16,10 @@ class Standings(Resource):
 
     def get(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:

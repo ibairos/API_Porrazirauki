@@ -14,8 +14,8 @@ class NotificationRepository(object):
         self.riders_poll_db = RidersPollRepository()
         self.questions_poll_db = QuestionsPollRepository()
 
-    def get_notifications(self, token: str, league_id: int) -> list[Notification]:
-        user_membership_id = self.league_db.get_user_membership(token, league_id)
+    def get_notifications(self, uid: str, league_id: int) -> list[Notification]:
+        user_membership_id = self.league_db.get_user_membership(uid, league_id)
         competitions = self.competition_db.get_competitions()
         return \
                 self.get_lineup_not_done_notification(user_membership_id, competitions) \

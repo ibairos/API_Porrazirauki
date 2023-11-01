@@ -28,8 +28,8 @@ class QuestionsPollRepository(object):
             cursor.execute(sql, (user_membership_id, competition_code))
             return list(map(lambda ua: UserAnswer.from_db_object(ua), cursor.fetchall()))
 
-    def save_user_answers(self, token: str, league_id: int, competition_code: str, user_answers: list[UserAnswer]):
-        self.clear_user_answers(token, league_id, competition_code)
+    def save_user_answers(self, uid: str, league_id: int, competition_code: str, user_answers: list[UserAnswer]):
+        self.clear_user_answers(uid, league_id, competition_code)
         with self.connection.cursor() as cursor:
             for user_answer in user_answers:
                 sql = "INSERT INTO questions_poll (" \
@@ -38,21 +38,21 @@ class QuestionsPollRepository(object):
                       "  competition_id, " \
                       "  answer" \
                       ") VALUES (" \
-                      "  (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s) AND league_id=%s), " \
+                      "  (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE uid=%s) AND league_id=%s), " \
                       "  %s, " \
                       "  (SELECT id FROM competitions WHERE code=%s), " \
                       "  %s" \
                       ")"
-                cursor.execute(sql, (token, league_id, user_answer.question_id, competition_code, user_answer.answer_id))
+                cursor.execute(sql, (uid, league_id, user_answer.question_id, competition_code, user_answer.answer_id))
             self.connection.commit()
 
-    def clear_user_answers(self, token: str, league_id: int, competition_code: str):
+    def clear_user_answers(self, uid: str, league_id: int, competition_code: str):
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM questions_poll " \
                   "WHERE " \
-                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE token=%s) AND league_id=%s) " \
+                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE uid=%s) AND league_id=%s) " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (token, league_id, competition_code))
+            cursor.execute(sql, (uid, league_id, competition_code))
             self.connection.commit()
 
     def select_answers(self, competition_code: str, selected_answers: list[UserAnswer]):

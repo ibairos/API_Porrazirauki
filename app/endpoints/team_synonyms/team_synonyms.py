@@ -20,9 +20,9 @@ class TeamSynonyms(Resource):
 
     def post(self, competition_code: str):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_admin(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_admin(uid)
             self.utils.assert_competition_not_started(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()
@@ -40,9 +40,9 @@ class TeamSynonyms(Resource):
 
     def put(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_admin(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_admin(uid)
         except UserNotAdminException as e:
             return e.to_api_output()
         if not request.is_json:
