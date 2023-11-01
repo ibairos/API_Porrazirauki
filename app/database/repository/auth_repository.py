@@ -61,6 +61,12 @@ class AuthRepository(object):
             self.connection.commit()
         self.log_user(uid)
 
+    def update_user(self, user: User) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE users SET name=%s, email=%s, photo_url=%s WHERE uid=%s"
+            cursor.execute(sql, (user.name, user.email, user.photo_url, user.uid))
+            self.connection.commit()
+
     def has_empty_token(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:
             sql = "SELECT token FROM users WHERE uid=%s AND token=''"
