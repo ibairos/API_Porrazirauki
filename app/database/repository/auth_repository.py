@@ -1,4 +1,7 @@
 import pymysql
+from firebase_admin import auth
+from firebase_admin.auth import InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, UserDisabledError, \
+    CertificateFetchError
 
 from app.database import DBAdapter
 from app.database.repository.exception import UserExistsException
@@ -9,7 +12,7 @@ class AuthRepository(object):
     def __init__(self):
         self.connection: pymysql.Connection = DBAdapter().connection
 
-    def create_user(self, user: User) -> None:
+    def create_user(self, user: User, auth_token: str) -> None:
         if self.user_exists(user.uid):
             raise UserExistsException
         with self.connection.cursor() as cursor:
@@ -17,7 +20,7 @@ class AuthRepository(object):
                   "(name, email, method, photo_url, uid, token, sign_up_date, sign_in_date) " \
                   "VALUES " \
                   "(%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-            cursor.execute(sql, (user.name, user.email, user.method, user.photo_url, user.uid, user.token))
+            cursor.execute(sql, (user.name, user.email, user.method, user.photo_url, user.uid, auth_token))
             self.connection.commit()
         self.log_user(user.uid)
 
@@ -34,12 +37,12 @@ class AuthRepository(object):
             cursor.execute(sql, (uid,))
             self.connection.commit()
 
-    def get_uid(self, token: str) -> str:
+    def get_uid(self, auth_token: str) -> str:
         with self.connection.cursor() as cursor:
             sql = "SELECT uid " \
                   "FROM users " \
                   "WHERE token=%s"
-            cursor.execute(sql, (token,))
+            cursor.execute(sql, (auth_token,))
             return cursor.fetchone()["uid"]
 
     def admin_user(self, uid: str) -> bool:
@@ -51,10 +54,10 @@ class AuthRepository(object):
             result = cursor.fetchone()
             return result is not None
 
-    def set_token(self, uid: str, new_token: str) -> None:
+    def set_auth_token(self, uid: str, auth_token: str) -> None:
         with self.connection.cursor() as cursor:
             sql = "UPDATE users SET token=%s WHERE uid=%s"
-            cursor.execute(sql, (new_token, uid))
+            cursor.execute(sql, (auth_token, uid))
             self.connection.commit()
         self.log_user(uid)
 
@@ -78,3 +81,12 @@ class AuthRepository(object):
                   "WHERE user_memberships.league_id=%s"
             cursor.execute(sql, (league_id,))
             return list(map(lambda c: User.from_db_object(c), cursor.fetchall()))
+
+    @staticmethod
+    def verify_auth_token(auth_token: str) -> bool:
+        try:
+            auth.verify_id_token(auth_token)
+            return True
+        except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, CertificateFetchError, UserDisabledError) as e:
+            print('Error verifying token:', e)
+            return False

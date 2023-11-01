@@ -20,17 +20,13 @@ class SignIn(Resource):
         if not request.is_json:
             return self.utils.bad_request()
         print("Input: ", request.json)
+        auth_token = args.get('x-auth-token')
+        try:
+            self.utils.assert_valid_auth_token(auth_token)
+        except UserForbiddenException as e:
+            return e.to_api_output()
 
         user = User.from_external_model(request.json["user"])
-        try:
-            self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserForbiddenException as e:
-            if self.db.has_empty_token(user.uid):
-                self.db.set_token(user.uid, user.token)
-                return self.utils.success_response()
-            else:
-                return e.to_api_output()
-
-        self.db.set_token(user.uid, user.token)
+        self.db.set_auth_token(user.uid, auth_token)
 
         return self.utils.success_response()

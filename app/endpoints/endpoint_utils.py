@@ -12,12 +12,17 @@ class EndpointUtils(object):
         self.comp_db = CompetitionRepository()
         self.league_db = LeagueRepository()
 
-    def assert_logged_in(self, token: str) -> str:
-        self.assert_not_empty(token)
-        uid = self.auth_db.get_uid(token)
+    def assert_logged_in(self, auth_token: str) -> str:
+        self.assert_not_empty(auth_token)
+        uid = self.auth_db.get_uid(auth_token)
         if not uid:
             raise UserForbiddenException()
         return uid
+
+    def assert_valid_auth_token(self, auth_token: str) -> None:
+        self.assert_not_empty(auth_token)
+        if not self.auth_db.verify_auth_token(auth_token):
+            raise UserForbiddenException()
 
     def assert_admin(self, uid: str) -> None:
         if not self.auth_db.admin_user(uid):
