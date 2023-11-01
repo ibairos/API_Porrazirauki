@@ -1,3 +1,5 @@
+import json
+
 from flask import request
 from flask_restful import Resource, reqparse
 
@@ -28,5 +30,9 @@ class SignIn(Resource):
 
         user = User.from_external_model(request.json["user"])
         self.db.set_auth_token(user.uid, auth_token)
+        self.db.update_user(user)
 
-        return self.utils.success_response()
+        user_external = user.get_external_model()
+        user_external["token"] = auth_token
+
+        return self.utils.success_response(json.dumps(user_external))

@@ -1,3 +1,5 @@
+import json
+
 from flask import request
 from flask_restful import Resource, reqparse
 
@@ -32,4 +34,7 @@ class SignUp(Resource):
         except UserExistsException:
             return self.utils.bad_request()
 
-        return self.utils.success_response()
+        user_external = user.get_external_model()
+        user_external["token"] = auth_token
+
+        return self.utils.success_response(json.dumps(user_external))
