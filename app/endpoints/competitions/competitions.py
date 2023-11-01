@@ -5,7 +5,7 @@ from flask import request
 
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
-from app.database.repository.exception.auth_exceptions import UserNotAdminException, UserNotLoggedInException
+from app.database.repository.exception.auth_exceptions import UserNotAdminException, UserForbiddenException
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model.competition import Competition
 
@@ -22,7 +22,7 @@ class Competitions(Resource):
         args = parser.parse_args()
         try:
             self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
 
         competitions = self.db.get_competitions()

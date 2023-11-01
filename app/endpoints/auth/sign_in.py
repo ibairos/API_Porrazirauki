@@ -2,7 +2,7 @@ from flask import request
 from flask_restful import Resource, reqparse
 
 from app.database.repository.auth_repository import AuthRepository
-from app.database.repository.exception import UserNotLoggedInException
+from app.database.repository.exception import UserForbiddenException
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import User
 
@@ -24,7 +24,7 @@ class SignIn(Resource):
         user = User.from_external_model(request.json["user"])
         try:
             self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             if self.db.has_empty_token(user.uid):
                 self.db.set_token(user.uid, user.token)
                 return self.utils.success_response()

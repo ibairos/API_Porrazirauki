@@ -1,7 +1,7 @@
 import json
 from flask_restful import Resource, reqparse
 from flask import request
-from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
+from app.database.repository.exception import UserForbiddenException, CompetitionDoesNotExistException, \
     LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException
 from app.database.repository.question_repository import QuestionRepository
 from app.endpoints.endpoint_utils import EndpointUtils
@@ -23,7 +23,7 @@ class Questions(Resource):
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
             self.utils.assert_user_in_league(uid, league_id)
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
             return e.to_api_output()

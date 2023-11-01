@@ -1,4 +1,4 @@
-from .auth_exceptions import UserExistsException, UserNotLoggedInException, UserNotAdminException
+from .auth_exceptions import UserExistsException, UserForbiddenException, UserNotAdminException
 from .competition_exceptions import CompetitionExistsException, CompetitionDoesNotExistException, \
     CompetitionNotStartedException, CompetitionStartedException
 from .league_exceptions import LeagueNotFoundException, UserAlreadyInLeagueException, UserNotInLeagueException, \
