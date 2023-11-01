@@ -31,5 +31,5 @@ class User(object):
 
     @staticmethod
     def from_external_model(external: dict) -> User:
-        return User(external.get("name"), external.get("email"), external.get("method"), external.get("photo_url"),
+        return User(external.get("name"), external.get("email"), external.get("method"), external.get("photoUrl"),
                     external.get("uid"))
