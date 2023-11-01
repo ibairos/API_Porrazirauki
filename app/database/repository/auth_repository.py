@@ -43,7 +43,8 @@ class AuthRepository(object):
                   "FROM users " \
                   "WHERE token=%s"
             cursor.execute(sql, (auth_token,))
-            return cursor.fetchone()["uid"]
+            user_uid = dict(cursor.fetchone())
+            return user_uid["uid"]
 
     def admin_user(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:
