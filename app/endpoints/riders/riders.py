@@ -3,7 +3,7 @@ import json
 from flask import request
 from flask_restful import Resource, reqparse
 
-from app.database.repository.exception import UserNotLoggedInException, CompetitionDoesNotExistException, \
+from app.database.repository.exception import UserForbiddenException, CompetitionDoesNotExistException, \
     LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException, \
     RiderNotFoundException, TeamNotFoundException
 from app.database.repository.rider_repository import RiderRepository
@@ -23,7 +23,7 @@ class Riders(Resource):
         args = parser.parse_args()
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
 
         if competition_code and league_id:

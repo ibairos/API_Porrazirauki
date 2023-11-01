@@ -4,7 +4,7 @@ import json
 from flask import request
 from flask_restful import Resource, reqparse
 
-from app.database.repository.exception.auth_exceptions import UserNotLoggedInException
+from app.database.repository.exception.auth_exceptions import UserForbiddenException
 from app.database.repository.exception.league_exceptions import UserAlreadyInLeagueException, LeagueNotFoundException, WrongPasswordException
 from app.database.repository.league_repository import LeagueRepository
 from app.endpoints.endpoint_utils import EndpointUtils
@@ -22,7 +22,7 @@ class Memberships(Resource):
         args = parser.parse_args()
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
 
         memberships = self.db.get_memberships(uid)
@@ -34,7 +34,7 @@ class Memberships(Resource):
         args = parser.parse_args()
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()

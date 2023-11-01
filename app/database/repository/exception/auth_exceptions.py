@@ -13,7 +13,7 @@ class UserExistsException(Exception):
         }), self.status_code)
 
 
-class UserNotLoggedInException(Exception):
+class UserForbiddenException(Exception):
     def __init__(self):
         self.status_code = 403
 

@@ -3,7 +3,7 @@ import json
 from flask import request
 from flask_restful import Resource, reqparse
 
-from app.database.repository.exception import UserNotLoggedInException, LeagueAlreadyExistsException
+from app.database.repository.exception import UserForbiddenException, LeagueAlreadyExistsException
 from app.database.repository.league_repository import LeagueRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import League
@@ -21,7 +21,7 @@ class Leagues(Resource):
         args = parser.parse_args()
         try:
             self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
 
         leagues = self.db.get_leagues()
@@ -32,7 +32,7 @@ class Leagues(Resource):
         args = parser.parse_args()
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserNotLoggedInException as e:
+        except UserForbiddenException as e:
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()

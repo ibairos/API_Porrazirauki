@@ -1,7 +1,7 @@
 from flask import make_response, Response
 from app.database.repository.auth_repository import AuthRepository
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.exception import UserNotInLeagueException, UserNotLoggedInException, \
+from app.database.repository.exception import UserNotInLeagueException, UserForbiddenException, \
     UserNotAdminException, CompetitionNotStartedException, CompetitionStartedException
 from app.database.repository.league_repository import LeagueRepository
 
@@ -16,7 +16,7 @@ class EndpointUtils(object):
         self.assert_not_empty(token)
         uid = self.auth_db.get_uid(token)
         if not uid:
-            raise UserNotLoggedInException()
+            raise UserForbiddenException()
         return uid
 
     def assert_admin(self, uid: str) -> None:
@@ -41,7 +41,7 @@ class EndpointUtils(object):
     @staticmethod
     def assert_not_empty(string: str) -> None:
         if string is None or string == "":
-            raise UserNotLoggedInException()
+            raise UserForbiddenException()
 
     @staticmethod
     def bad_request() -> Response:
