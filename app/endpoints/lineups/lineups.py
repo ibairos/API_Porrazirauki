@@ -20,11 +20,10 @@ class Lineups(Resource):
 
     def get(self, competition_code: str, league_id: int, stage: int = None):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
@@ -46,11 +45,10 @@ class Lineups(Resource):
 
     def put(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
@@ -64,6 +62,6 @@ class Lineups(Resource):
         print("Input: ", request.json)
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
-        self.db.save_user_lineups(auth_token, competition_code, league_id, riders)
+        self.db.save_user_lineups(uid, competition_code, league_id, riders)
 
         return self.utils.success_response()

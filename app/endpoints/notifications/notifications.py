@@ -18,10 +18,9 @@ class Notifications(Resource):
 
     def get(self, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except LeagueNotFoundException as e:
@@ -29,6 +28,6 @@ class Notifications(Resource):
         except UserNotInLeagueException as e:
             return e.to_api_output()
 
-        notifications = self.db.get_notifications(auth_token, league_id)
+        notifications = self.db.get_notifications(uid, league_id)
         external_notifications = list(map(lambda c: c.get_external_model(), notifications))
         return self.utils.success_response(json.dumps(external_notifications))

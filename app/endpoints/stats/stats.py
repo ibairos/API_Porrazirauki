@@ -15,9 +15,8 @@ class Stats(Resource):
 
     def get(self, competition_code: str):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
         except UserNotLoggedInException as e:
             return e.to_api_output()

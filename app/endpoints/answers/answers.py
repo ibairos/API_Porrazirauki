@@ -20,11 +20,10 @@ class Answers(Resource):
 
     def get(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
@@ -46,12 +45,11 @@ class Answers(Resource):
 
     def put(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_logged_in(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_competition_exists(competition_code)
             self.utils.assert_competition_not_started(competition_code)
-            self.utils.assert_user_in_league(auth_token, league_id)
+            self.utils.assert_user_in_league(uid, league_id)
         except UserNotLoggedInException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
@@ -65,15 +63,15 @@ class Answers(Resource):
         print("Input: ", request.json)
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
-        self.db.save_user_answers(auth_token, league_id, competition_code, user_answers)
+        self.db.save_user_answers(uid, league_id, competition_code, user_answers)
 
         return self.utils.success_response()
 
     def post(self, competition_code: str):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         try:
-            self.utils.assert_admin(auth_token)
+            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_admin(uid)
             self.utils.assert_competition_started(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()

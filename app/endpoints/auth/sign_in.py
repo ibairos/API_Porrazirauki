@@ -17,14 +17,13 @@ class SignIn(Resource):
 
     def post(self):
         args = parser.parse_args()
-        auth_token = args.get('x-auth-token')
         if not request.is_json:
             return self.utils.bad_request()
         print("Input: ", request.json)
 
         user = User.from_external_model(request.json["user"])
         try:
-            self.utils.assert_logged_in(auth_token)
+            self.utils.assert_logged_in(args.get('x-auth-token'))
         except UserNotLoggedInException as e:
             if self.db.has_empty_token(user.uid):
                 self.db.set_token(user.uid, user.token)
