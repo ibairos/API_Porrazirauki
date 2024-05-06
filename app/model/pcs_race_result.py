@@ -7,12 +7,22 @@ class PCSRaceResult(object):
         self.link = link
         self.position = position
 
+    def get_external_model(self) -> dict:
+        return {
+            "name": self.name,
+            "link": self.link,
+            "position": self.position
+        }
+
     @staticmethod
     def from_external_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
+        rider_name = external.get("rider_name")
+        team_name = external.get("team_name")
+        name = rider_name if rider_name is not None else team_name
         return PCSRaceResult(
-            PCSRaceResult.transpose_name(external.get("name")) if transpose_name else external.get("name"),
-            external.get("link"),
-            external.get("position"))
+            PCSRaceResult.transpose_name(name) if transpose_name else name,
+            external.get("rider_url"),
+            external.get("rank") if external.get("rank") is not None else 999)
 
     @staticmethod
     def transpose_name(name: str) -> str:
