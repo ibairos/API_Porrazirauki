@@ -18,7 +18,7 @@ class PCSRaceResult(object):
     def from_external_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
         rider_name = external.get("rider_name")
         team_name = external.get("team_name")
-        name = rider_name if rider_name is not None else team_name
+        name = rider_name.strip() if rider_name is not None else team_name.strip()
         return PCSRaceResult(
             PCSRaceResult.transpose_name(name) if transpose_name else name,
             external.get("rider_url"),
