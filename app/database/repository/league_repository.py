@@ -50,6 +50,7 @@ class LeagueRepository(object):
         if not self.user_authorized_to_join(league_id, password):
             raise WrongPasswordException()
         self.add_membership(uid, league_id)
+        self.update_user_count(league_id)
 
     def user_in_league(self, uid: str, league_id: int) -> bool:
         with self.connection.cursor() as cursor:
@@ -107,3 +108,11 @@ class LeagueRepository(object):
         if league_to_join.private and password != league_to_join.password:
             return False
         return True
+
+    def update_user_count(self, league_id: int) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "UPDATE leagues " \
+                  "SET members = members + 1 " \
+                  "WHERE id=%s"
+            cursor.execute(sql, (league_id,))
+            self.connection.commit()

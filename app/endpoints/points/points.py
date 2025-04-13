@@ -6,7 +6,6 @@ from app.database.repository.exception import UserNotAdminException, Competition
 from app.database.repository.point_repository import PointRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.helper import PointUpdater
-from app.utils import kill_displays_and_chrome
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -33,14 +32,13 @@ class Points(Resource):
         print("Input: ", request.json)
 
         is_ttt = bool(request.json["isTTT"])
+        use_alternate_source = bool(request.json["useAlternateSource"] if "useAlternateSource" in request.json else False)
 
-        kill_displays_and_chrome()
         try:
-            self.updater.update(competition_code, stage, is_ttt)
+            self.updater.update(competition_code, stage, is_ttt, use_alternate_source)
             self.updater.refresh(competition_code)
         except RiderNotFoundException as e:
             return e.to_api_output()
-        kill_displays_and_chrome()
 
         return self.utils.success_response()
 
