@@ -109,3 +109,6 @@ auth.json
 
 # Migration
 .old/migration.md
+
+# VS Code
+.vscode/

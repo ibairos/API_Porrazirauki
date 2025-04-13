@@ -15,7 +15,7 @@ class PCSRaceResult(object):
         }
 
     @staticmethod
-    def from_external_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
+    def from_pcs_scraper_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
         rider_name = external.get("rider_name")
         team_name = external.get("team_name")
         name = rider_name.strip() if rider_name is not None else team_name.strip()
@@ -23,6 +23,14 @@ class PCSRaceResult(object):
             PCSRaceResult.transpose_name(name) if transpose_name else name,
             external.get("rider_url"),
             external.get("rank") if external.get("rank") is not None else 999)
+
+    @staticmethod
+    def from_custom_scraper_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
+        rider_name = external.get("Rider")
+        return PCSRaceResult(
+            PCSRaceResult.transpose_name(rider_name) if transpose_name else rider_name,
+            external.get("Rider_link"),
+            external.get("Rnk") if external.get("Rnk") is not None else 999)
 
     @staticmethod
     def transpose_name(name: str) -> str:

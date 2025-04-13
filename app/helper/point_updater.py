@@ -1,5 +1,6 @@
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.pcs_repository import PCSRepository
+from app.database.repository.pcs_repository_custom import PCSRepositoryCustom
 from app.database.repository.point_repository import PointRepository
 from app.database.repository.rider_repository import RiderRepository
 from app.database.repository.team_repository import TeamRepository
@@ -12,21 +13,22 @@ class PointUpdater(object):
     def __init__(self):
         self.points_db = PointRepository()
         self.results_db = PCSRepository()
+        self.alternate_results_db = PCSRepositoryCustom()
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
         self.teams_db = TeamRepository()
 
-    def update(self, competition_code: str, stage: int, is_ttt: bool) -> None:
+    def update(self, competition_code: str, stage: int, is_ttt: bool, use_alternate_source: bool) -> None:
         competition: Competition = self.comp_db.get_competition(competition_code)
         stage_type = self.get_stage_type(competition, stage, is_ttt)
         if stage_type == StageType.NORMAL:
-            points = self.get_stage_points(competition, stage)
+            points = self.get_stage_points(competition, stage, use_alternate_source)
         elif stage_type == StageType.LAST:
-            points = self.get_last_stage_points(competition, stage)
+            points = self.get_last_stage_points(competition, stage, use_alternate_source)
         elif stage_type == StageType.GC:
-            points = self.get_gc_points(competition, stage)
+            points = self.get_gc_points(competition, stage, use_alternate_source)
         elif stage_type == StageType.TTT:
-            points = self.get_stage_ttt_points(competition, stage)
+            points = self.get_stage_ttt_points(competition, stage, use_alternate_source)
         else:
             points = []
         self.points_db.add_points(points, competition.code)
@@ -36,36 +38,64 @@ class PointUpdater(object):
         self.points_db.update_points(competition_code)
         self.update_ideal_team(competition_code)
 
-    def get_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
-                                                   points_per_result.STAGE_NORMAL)
-        stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
-                                                      points_per_result.STAGE_GC)
+    def get_stage_points(self, competition: Competition, stage: int, use_alternate_source: bool) -> list[PointsItem]:
+        if not use_alternate_source:
+            stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
+                                                    points_per_result.STAGE_NORMAL)
+            stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
+                                                        points_per_result.STAGE_GC)
+        else:
+            stage_points = self.get_points_for_results(self.alternate_results_db.get_stage_results(competition, stage), stage,
+                                                    points_per_result.STAGE_NORMAL)
+            stage_gc_points = self.get_points_for_results(self.alternate_results_db.get_stage_gc_results(competition, stage), stage,
+                                                        points_per_result.STAGE_GC)
         return [*stage_points, *stage_gc_points]
 
-    def get_last_stage_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
-                                                   points_per_result.STAGE_NORMAL)
+    def get_last_stage_points(self, competition: Competition, stage: int, use_alternate_source: bool) -> list[PointsItem]:
+        if not use_alternate_source:
+            stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
+                                                    points_per_result.STAGE_NORMAL)
+        else:
+            stage_points = self.get_points_for_results(self.alternate_results_db.get_stage_results(competition, stage), stage,
+                                                    points_per_result.STAGE_NORMAL)
         return [*stage_points]
 
-    def get_stage_ttt_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        stage_points = self.get_points_for_results(self.results_db.get_stage_ttt_results(competition, stage), stage,
-                                                      points_per_result.STAGE_TTT)
-        stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
-                                                      points_per_result.STAGE_GC)
+    def get_stage_ttt_points(self, competition: Competition, stage: int, use_alternate_source: bool) -> list[PointsItem]:
+        if not use_alternate_source:
+            stage_points = self.get_points_for_results(self.results_db.get_stage_ttt_results(competition, stage), stage,
+                                                        points_per_result.STAGE_TTT)
+            stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
+                                                        points_per_result.STAGE_GC)
+        else:
+            stage_points = self.get_points_for_results(self.alternate_results_db.get_stage_ttt_results(competition, stage), stage,
+                                                        points_per_result.STAGE_TTT)
+            stage_gc_points = self.get_points_for_results(self.alternate_results_db.get_stage_gc_results(competition, stage), stage,
+                                                        points_per_result.STAGE_GC)
         return [*stage_points, *stage_gc_points]
 
-    def get_gc_points(self, competition: Competition, stage: int) -> list[PointsItem]:
-        final_gc_results = self.results_db.get_final_gc_results(competition)
-        final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
-        final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
-                                                         points_per_result.FINAL_GREEN)
-        final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
-                                                         points_per_result.FINAL_YOUTH)
-        final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
-                                                       points_per_result.FINAL_KOM)
-        final_teams_points = self.get_teams_points(self.results_db.get_final_teams_results(competition)[0], competition)
-        final_first_basque_points = self.get_first_basque_points(final_gc_results)
+    def get_gc_points(self, competition: Competition, stage: int, use_alternate_source: bool) -> list[PointsItem]:
+        if not use_alternate_source:
+            final_gc_results = self.results_db.get_final_gc_results(competition)
+            final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
+            final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
+                                                            points_per_result.FINAL_GREEN)
+            final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
+                                                            points_per_result.FINAL_YOUTH)
+            final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
+                                                        points_per_result.FINAL_KOM)
+            final_teams_points = self.get_teams_points(self.results_db.get_final_teams_results(competition)[0], competition)
+            final_first_basque_points = self.get_first_basque_points(final_gc_results)
+        else:
+            final_gc_results = self.alternate_results_db.get_final_gc_results(competition)
+            final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
+            final_green_points = self.get_points_for_results(self.alternate_results_db.get_final_points_results(competition), stage,
+                                                            points_per_result.FINAL_GREEN)
+            final_youth_points = self.get_points_for_results(self.alternate_results_db.get_final_youth_results(competition), stage,
+                                                            points_per_result.FINAL_YOUTH)
+            final_kom_points = self.get_points_for_results(self.alternate_results_db.get_final_kom_results(competition), stage,
+                                                        points_per_result.FINAL_KOM)
+            final_teams_points = self.get_teams_points(self.alternate_results_db.get_final_teams_results(competition)[0], competition)
+            final_first_basque_points = self.get_first_basque_points(final_gc_results)
         return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
                 *final_teams_points, *final_first_basque_points]
 

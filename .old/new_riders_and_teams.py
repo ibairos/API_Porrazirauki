@@ -148,7 +148,7 @@ def add_teams(connection: pymysql.Connection, parsed_teams: list[PCSTeam]) -> No
         save_team(connection, team)
 
 def write_teams_to_db(year: int):
-    with open(f'teams_{year}.json', 'r') as json_file:
+    with open(f'teams/teams_{year}.json', 'r') as json_file:
         teams = json.load(json_file)
     parsed_teams = list(map(lambda t: PCSTeam.from_external_model(t), teams))
     db_connection = get_db_connection()
@@ -156,4 +156,4 @@ def write_teams_to_db(year: int):
     add_teams(db_connection, parsed_teams)
 
 
-write_teams_to_db(2024)
+write_teams_to_db(2025)
