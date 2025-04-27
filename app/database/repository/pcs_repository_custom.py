@@ -1,4 +1,4 @@
-from utils import scrape_race_result
+from app.utils import scrape_race_result
 
 from app.model import Competition
 from app.model.pcs_race_result import PCSRaceResult
