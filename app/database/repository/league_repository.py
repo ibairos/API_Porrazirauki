@@ -87,7 +87,7 @@ class LeagueRepository(object):
             sql = "INSERT INTO leagues " \
                   "(name, private, password, members, creation_date, last_sign_in_date) " \
                   "VALUES " \
-                  "(%s, %s, %s, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                  "(%s, %s, %s, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             cursor.execute(sql, (new_league.name, new_league.private, new_league.password))
             self.connection.commit()
             league_id: int = cursor.lastrowid
