@@ -20,3 +20,4 @@ from .rider_synonym import RiderSynonym
 from .team_synonym import TeamSynonym
 from .rider_and_synonyms import RiderAndSynonyms
 from .team_and_synonyms import TeamAndSynonyms
+from .standings_points_item import StandingsPointsItem
