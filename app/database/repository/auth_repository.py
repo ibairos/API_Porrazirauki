@@ -17,10 +17,16 @@ class AuthRepository(object):
             raise UserExistsException
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO users " \
-                  "(name, email, method, photo_url, uid, token, sign_up_date, sign_in_date) " \
+                  "(name, email, method, photo_url, uid, sign_up_date, sign_in_date) " \
                   "VALUES " \
-                  "(%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-            cursor.execute(sql, (user.name, user.email, user.method, user.photo_url, user.uid, auth_token))
+                  "(%s, %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            cursor.execute(sql, (user.name, user.email, user.method, user.photo_url, user.uid))
+            self.connection.commit()
+            sql = "INSERT INTO user_tokens " \
+                  "(user_id, user_token) " \
+                  "VALUES " \
+                  "((SELECT id FROM users WHERE uid=%s) , %s)"
+            cursor.execute(sql, (user.uid, auth_token))
             self.connection.commit()
         self.log_user(user.uid)
 
@@ -41,7 +47,7 @@ class AuthRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT uid " \
                   "FROM users " \
-                  "WHERE token=%s"
+                  "WHERE id IN (SELECT user_id from user_tokens where user_token=%s)"
             cursor.execute(sql, (auth_token,))
             user_uid = cursor.fetchone()
             return user_uid["uid"] if user_uid is not None else None
@@ -57,8 +63,11 @@ class AuthRepository(object):
 
     def set_auth_token(self, uid: str, auth_token: str) -> None:
         with self.connection.cursor() as cursor:
-            sql = "UPDATE users SET token=%s WHERE uid=%s"
-            cursor.execute(sql, (auth_token, uid))
+            sql = "INSERT IGNORE INTO user_tokens " \
+                  "(user_id, user_token) " \
+                  "VALUES " \
+                  "((SELECT id FROM users WHERE uid=%s), %s)"
+            cursor.execute(sql, (uid, auth_token))
             self.connection.commit()
         self.log_user(uid)
 
@@ -67,12 +76,6 @@ class AuthRepository(object):
             sql = "UPDATE users SET name=%s, email=%s, photo_url=%s WHERE uid=%s"
             cursor.execute(sql, (user.name, user.email, user.photo_url, user.uid))
             self.connection.commit()
-
-    def has_empty_token(self, uid: str) -> bool:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT token FROM users WHERE uid=%s AND token=''"
-            cursor.execute(sql, (uid,))
-            return len(cursor.fetchall()) > 0
 
     def user_exists(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:
@@ -89,11 +92,18 @@ class AuthRepository(object):
             cursor.execute(sql, (league_id,))
             return list(map(lambda c: User.from_db_object(c), cursor.fetchall()))
 
-    @staticmethod
-    def verify_auth_token(auth_token: str) -> bool:
+    def remove_token(self, token: str) -> None:
+        with self.connection.cursor() as cursor:
+            sql = "DELETE FROM user_tokens WHERE user_token=%s"
+            cursor.execute(sql, (token,))
+            self.connection.commit()
+
+    def verify_auth_token(self, auth_token: str) -> bool:
         try:
             auth.verify_id_token(auth_token)
             return True
         except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, CertificateFetchError, UserDisabledError) as e:
             print('Error verifying token:', e)
+            self.remove_token(auth_token)
+            print('Token removed from database')
             return False
