@@ -2,7 +2,7 @@ from flask_restful import Api
 
 from app import app
 from app.endpoints.answers import Answers
-from app.endpoints.auth import SignIn, SignUp, Users
+from app.endpoints.auth import SignIn, SignUp, SignOut, Users
 from app.endpoints.common import Favicon
 from app.endpoints.competitions import Competitions
 from app.endpoints.leagues import Leagues, Memberships
@@ -35,6 +35,7 @@ api.add_resource(Standings, "/standings/<string:competition_code>/<int:league_id
 api.add_resource(Stats, "/stats/<string:competition_code>")
 api.add_resource(SignIn, "/auth/sign_in")
 api.add_resource(SignUp, "/auth/sign_up")
+api.add_resource(SignOut, "/auth/sign_out")
 api.add_resource(Favicon, "/favicon.ico")
 api.add_resource(RiderSynonyms, "/rider_synonyms")
 api.add_resource(TeamSynonyms, "/team_synonyms", "/team_synonyms/<string:competition_code>")
