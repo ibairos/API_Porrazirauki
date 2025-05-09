@@ -10,6 +10,13 @@ CREATE TABLE IF NOT EXISTS users (
   sign_in_date VARCHAR(50)
 );
 
+CREATE TABLE IF NOT EXISTS user_tokens (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT,
+  user_token VARCHAR(1500),
+  FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
 CREATE TABLE IF NOT EXISTS leagues (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(100) COLLATE utf8_bin,
