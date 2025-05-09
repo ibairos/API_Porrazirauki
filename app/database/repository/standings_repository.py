@@ -4,7 +4,6 @@ from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import StandingsItem
-from app.model.standings_points_item import StandingsPointsItem
 
 
 class StandingsRepository(object):
@@ -29,14 +28,11 @@ class StandingsRepository(object):
                 user=rider_poll.username,
                 points=total_points,
                 value=reduce((lambda x, y: x + y), list(map(lambda l: l.value, rider_poll.riders))),
-                point_item=StandingsPointsItem(
-                    total_points=total_points,
-                    lineup_points=lineup_points,
-                    questions_points=questions_points,
-                    answered_questions=answered_questions
-                )
+                lineup_points=lineup_points,
+                questions_points=questions_points,
+                answered_questions=answered_questions
             ))
-        standings_items = sorted(standings_items, reverse=True, key=lambda item: item.point_item.total_points)
+        standings_items = sorted(standings_items, reverse=True, key=lambda item: item.points)
         for index, standings_item in enumerate(standings_items):
             standings_item.position = index + 1
         return standings_items
