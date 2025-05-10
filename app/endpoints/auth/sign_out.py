@@ -25,7 +25,8 @@ class SignOut(Resource):
         try:
             self.utils.assert_valid_auth_token(auth_token)
         except UserForbiddenException as e:
-            return e.to_api_output()
+            print("UserForbiddenException when signing out. Ignoring.: ", e)
+            pass
 
         self.db.remove_token(auth_token)
 
