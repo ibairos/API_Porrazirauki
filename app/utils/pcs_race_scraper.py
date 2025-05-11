@@ -1,19 +1,16 @@
 import scrapy
-from scrapy.crawler import CrawlerProcess
-import pandas as pd
 from scrapy import signals
 from scrapy.signalmanager import dispatcher
-import logging
-import json
+from scrapy.crawler import CrawlerRunner
+from crochet import setup, wait_for
 
-BASE_URL = 'https://www.procyclingstats.com/'
+setup()  # Initialize crochet
 
-def scrape_race_result(url, isTTT=False, log_level='ERROR'):
+BASE_URL = 'https://www.procyclingstats.com/race/'
+
+def scrape_race_result(url, isTTT=False):
     results = []
-    
-    # Configure logging
-    logging.getLogger('scrapy').setLevel(getattr(logging, log_level))
-    
+
     # Connect to the item_scraped signal to collect results
     def collect_items(item, response, spider):
         # Make sure we're only adding dictionaries to our results
@@ -30,7 +27,7 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
         def parse(self, response):
             # Find all divs that contain tables (at any level)
             all_divs_with_tables = response.xpath('//div[contains(@class, "result-cont") and .//table]')
-            self.logger.info(f"Found {len(all_divs_with_tables)} divs containing tables")
+            print(f"Found {len(all_divs_with_tables)} divs containing tables")
             
             # Filter to keep only the visible ones
             truly_visible_divs = []
@@ -47,7 +44,7 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
                 if not is_hidden and not has_hidden_parent:
                     truly_visible_divs.append(div)
             
-            self.logger.info(f"Found {len(truly_visible_divs)} visible divs with tables")
+            print(f"Found {len(truly_visible_divs)} visible divs with tables")
             
             table_counter = 0
             for div_index, div in enumerate(truly_visible_divs):
@@ -92,11 +89,12 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
                             table_data.append(row_data)
                     
                     if table_data:
-                        self.logger.info(f"Extracted data from table {table_counter} with {len(table_data)} rows")
+                        print(f"Extracted data from table {table_counter} with {len(table_data)} rows")
                         table_counter += 1
                         # Yield each row as a separate item
                         for row in table_data:
-                            yield row
+                            if row.get("Rnk") != "":
+                                yield row 
     
     class TTTTableSpider(scrapy.Spider):
         name = 'ttt_table_spider'
@@ -108,7 +106,7 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
         def parse(self, response):
             # Find all divs that contain tables (at any level)
             all_divs_with_tables = response.xpath('//div[contains(@class, "result-cont") and .//table[contains(@class, "results-ttt")]]')
-            self.logger.info(f"Found {len(all_divs_with_tables)} divs containing tables")
+            print(f"Found {len(all_divs_with_tables)} divs containing tables")
             
             # Filter to keep only the visible ones
             truly_visible_divs = []
@@ -125,7 +123,7 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
                 if not is_hidden and not has_hidden_parent:
                     truly_visible_divs.append(div)
             
-            self.logger.info(f"Found {len(truly_visible_divs)} visible divs with tables")
+            print(f"Found {len(truly_visible_divs)} visible divs with tables")
             
             table_counter = 0
             for div_index, div in enumerate(truly_visible_divs):
@@ -185,23 +183,30 @@ def scrape_race_result(url, isTTT=False, log_level='ERROR'):
                             clean_table_data.append(clean_table_item)
 
                     if clean_table_data:
-                        self.logger.info(f"Extracted data from table {table_counter} with {len(clean_table_data)} rows")
+                        print(f"Extracted data from table {table_counter} with {len(clean_table_data)} rows")
                         table_counter += 1
                         # Yield each row as a separate item
                         for row in clean_table_data:
                             yield row
     
-    # Set up the crawler process
-    process = CrawlerProcess({
-        'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'LOG_LEVEL': log_level,
-    })
-    
-    # Connect the signal using the dispatcher
-    dispatcher.connect(collect_items, signal=signals.item_scraped)
-    
-    # Start the crawling process
-    process.crawl(TTTTableSpider if isTTT else ResultsTableSpider, start_url=BASE_URL+url)
-    process.start()
+    @wait_for(180)  # Wait up to 180 seconds for the crawl to finish
+    def _crawl():
+        runner = CrawlerRunner({
+            'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'LOG_LEVEL': 'ERROR',
+            'DOWNLOAD_DELAY': 1,  # Add delay between requests
+        })
+        
+        dispatcher.connect(collect_items, signal=signals.item_scraped)
+
+        full_url = BASE_URL + url.lstrip('/')  # Ensure proper URL formatting
+        print(f"Crawling URL: {full_url}")  # Debug print
+        
+        return runner.crawl(TTTTableSpider if isTTT else ResultsTableSpider, start_url=full_url)
+
+    # Just call _crawl() directly - crochet handles the reactor
+    _crawl()
+
+    print(f"Final results count: {len(results)}")
 
     return results
