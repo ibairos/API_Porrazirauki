@@ -5,7 +5,7 @@ class PCSRaceResult(object):
     def __init__(self, name: str, link: str, position: int):
         self.name = name
         self.link = link
-        self.position = position
+        self.position = int(position)
 
     def get_external_model(self) -> dict:
         return {
