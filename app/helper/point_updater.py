@@ -103,6 +103,7 @@ class PointUpdater(object):
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
 
     def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
+        print(result.get_external_model())
         total_points: int = points[result.position - 1]
         rider_id = self.riders_db.get_rider_id_from_name(result.name)
         return PointsItem(rider_id, stage, total_points)

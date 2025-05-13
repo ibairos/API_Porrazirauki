@@ -5,7 +5,7 @@ class PCSRaceResult(object):
     def __init__(self, name: str, link: str, position: int):
         self.name = name
         self.link = link
-        self.position = int(position)
+        self.position = position
 
     def get_external_model(self) -> dict:
         return {
@@ -27,10 +27,15 @@ class PCSRaceResult(object):
     @staticmethod
     def from_custom_scraper_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
         rider_name = external.get("Rider")
+        position = external.get("Rnk")
+        if position is None or (type(position) is str and not position.isnumeric()):
+            position = 999
+        else:
+            position = int(position)
         return PCSRaceResult(
             PCSRaceResult.transpose_name(rider_name) if transpose_name else rider_name,
             external.get("Rider_link"),
-            external.get("Rnk") if external.get("Rnk") is not None else 999)
+            position)
 
     @staticmethod
     def transpose_name(name: str) -> str:
