@@ -27,13 +27,15 @@ class PCSRaceResult(object):
     @staticmethod
     def from_custom_scraper_model(external: dict, transpose_name: bool = True) -> PCSRaceResult:
         rider_name = external.get("Rider")
+        team_name = external.get("Team")
+        name = rider_name.strip() if rider_name is not None else team_name.strip()
         position = external.get("Rnk")
         if position is None or (type(position) is str and not position.isnumeric()):
             position = 999
         else:
             position = int(position)
         return PCSRaceResult(
-            PCSRaceResult.transpose_name(rider_name) if transpose_name else rider_name,
+            PCSRaceResult.transpose_name(name) if transpose_name else name,
             external.get("Rider_link"),
             position)
 

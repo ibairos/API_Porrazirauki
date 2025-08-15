@@ -112,3 +112,10 @@ auth.json
 
 # VS Code
 .vscode/
+
+# PyEnv
+bin/
+pyvenv.cfg
+
+# Submodule
+app/procyclingstats/

@@ -12,8 +12,8 @@ from app.utils import fetch_ideal_team
 class PointUpdater(object):
     def __init__(self):
         self.points_db = PointRepository()
-        self.results_db = PCSRepository()
-        self.alternate_results_db = PCSRepositoryCustom()
+        self.results_db = PCSRepositoryCustom()
+        self.alternate_results_db = PCSRepository()
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
         self.teams_db = TeamRepository()
