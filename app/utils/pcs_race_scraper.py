@@ -8,13 +8,13 @@ setup()  # Initialize crochet
 
 BASE_URL = 'https://www.procyclingstats.com/race/'
 
-def scrape_race_result(url, isTTT=False):
+def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
     results = []
 
     # Connect to the item_scraped signal to collect results
     def collect_items(item, response, spider):
         # Make sure we're only adding dictionaries to our results
-        if isinstance(item, dict):
+        if isinstance(item, dict) and item.get(mandatoryField) is not None:
             results.append(item)
     
     class ResultsTableSpider(scrapy.Spider):
@@ -26,8 +26,9 @@ def scrape_race_result(url, isTTT=False):
         
         def parse(self, response):
             # Find all divs that contain tables (at any level)
-            all_divs_with_tables = response.xpath('//div[contains(@class, "result-cont") and .//table]')
-            print(f"Found {len(all_divs_with_tables)} divs containing tables")
+            table_query = '//div[(contains(@class, "resTab") and .//table)]'
+            all_divs_with_tables = response.xpath(table_query)
+            print(f"Found {len(all_divs_with_tables)} divs containing tables with query: {table_query}")
             
             # Filter to keep only the visible ones
             truly_visible_divs = []
@@ -77,7 +78,25 @@ def scrape_race_result(url, isTTT=False):
                             # Use header if available, otherwise use column index
                             header = headers[i] if i < len(headers) else f"Column_{i}"
                             # Extract text content
-                            cell_text = ' '.join(cell.css('*::text').getall()).strip().split('    ')[0]
+                            # Get all text nodes in the cell
+                            all_texts = cell.css('*::text').getall()
+                            # Get all text nodes inside elements with class "showIfMobile" or "hide"
+                            show_if_mobile_texts = cell.xpath('.//*[contains(@class, "showIfMobile")]/text()').getall()
+                            hide_class_texts = cell.xpath('.//*[contains(@class, "hide")]/text()').getall()
+                            # Get all elements with class "uppercase" and their text
+                            uppercase_texts = []
+                            for el in cell.xpath('.//*[contains(@class, "uppercase")]'):
+                                uppercase_texts.extend([t.upper() for t in el.xpath('.//text()').getall()])
+                            # Compose the cell text, making "uppercase" class text uppercase
+                            cell_text_parts = []
+                            for t in all_texts:
+                                if t in show_if_mobile_texts or t in hide_class_texts:
+                                    continue
+                                if any(t.lower() == ut.lower() for ut in [u.lower() for u in uppercase_texts]):
+                                    cell_text_parts.append(t.upper())
+                                else:
+                                    cell_text_parts.append(t)
+                            cell_text = ' '.join(cell_text_parts).strip().split('    ')[0].replace('  ', ' ')
                             row_data[header] = cell_text
                             # Extract link (if present) in the cell
                             link = cell.xpath('.//a/@href').get()

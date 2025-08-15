@@ -1,0 +1,5 @@
+[submodule "procyclingstats"]
+   path = app/procyclingstats
+   url = git@github:themm1/procyclingstats.git
+   branch = master
+   ignore = dirty

@@ -152,7 +152,7 @@ def write_teams_to_db(year: int):
         teams = json.load(json_file)
     parsed_teams = list(map(lambda t: PCSTeam.from_external_model(t), teams))
     db_connection = get_db_connection()
-    add_riders(db_connection, parsed_teams)
+    #add_riders(db_connection, parsed_teams)
     add_teams(db_connection, parsed_teams)
 
 

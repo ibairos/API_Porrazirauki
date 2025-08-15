@@ -50,6 +50,8 @@ class TeamRepository(object):
             raise TeamNotFoundException()
 
     def get_team_id_from_name_and_year(self, team_name: str, year: int) -> int:
+        print(team_name)
+        print(year)
         with self.connection.cursor() as cursor:
             sql = "SELECT teams.id as id " \
                   "FROM teams JOIN team_names " \
