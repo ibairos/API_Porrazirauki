@@ -42,6 +42,14 @@ class LeagueRepository(object):
             cursor.execute(sql, (uid, league_id))
             return cursor.fetchone()["id"]
 
+    def get_user_id_from_membership(self, user_membership: int) -> int:
+        with self.connection.cursor() as cursor:
+            sql = "SELECT user_id " \
+                  "FROM user_memberships " \
+                  "WHERE id=%s"
+            cursor.execute(sql, (user_membership,))
+            return cursor.fetchone()["user_id"]
+
     def create_membership(self, uid: str, league_id: int, password: str) -> None:
         if self.user_in_league(uid, league_id):
             raise UserAlreadyInLeagueException()

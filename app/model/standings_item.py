@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 class StandingsItem(object):
-    def __init__(self, position: int, user: str, points: int, value: int, lineup_points: int, questions_points: int, answered_questions: bool):
+    def __init__(self, position: int, user: str, points: int, value: int, lineup_points: int, questions_points: int, penalty_points: int, answered_questions: bool):
         self.position = position
         self.user = user
         self.points = points
         self.value = value
         self.lineup_points = lineup_points
         self.questions_points = questions_points
+        self.penalty_points = penalty_points
         self.answered_questions = answered_questions
 
     def get_external_model(self) -> dict:
@@ -18,5 +19,6 @@ class StandingsItem(object):
             "value": self.value,
             "lineupPoints": self.lineup_points,
             "questionsPoints": self.questions_points,
+            "penaltyPoints": self.penalty_points,
             "answeredQuestions": self.answered_questions
         }
