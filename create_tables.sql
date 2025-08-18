@@ -153,3 +153,12 @@ CREATE TABLE IF NOT EXISTS riders_poll (
   FOREIGN KEY (competition_id) REFERENCES competitions (id),
   FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)
 );
+
+CREATE TABLE IF NOT EXISTS penalties (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT,
+  competition_id INT,
+  points INT,
+  FOREIGN KEY (user_id) REFERENCES users (id),
+  FOREIGN KEY (competition_id) REFERENCES competitions (id)
+);
