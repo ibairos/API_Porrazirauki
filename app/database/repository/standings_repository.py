@@ -26,7 +26,7 @@ class StandingsRepository(object):
             questions_poll = list(filter(lambda p: p.user_membership_id == rider_poll.user_membership_id, question_polls))
             user_id = self.league_db.get_user_id_from_membership(rider_poll.user_membership_id)
             user_penalty_points = list(filter(lambda p: p.user_id == user_id, penalty_points))
-            user_penalty = user_penalty_points[0] if user_penalty_points else 0
+            user_penalty = int(user_penalty_points[0].points) if user_penalty_points else 0
             lineup_points = rider_poll.points
             answered_questions = len(questions_poll) > 0
             questions_points = questions_poll[0].points if answered_questions else 0

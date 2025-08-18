@@ -10,7 +10,7 @@ class PenaltyRepository(object):
 
     def add_penalty(self, uid: str, competition_code: str, league_id: int, points: int) -> None:
         with self.connection.cursor() as cursor:
-            sql = "INSERT INTO penalties (user_id, competition_id, points) " \
+            sql = "INSERT INTO penalties (user_id, competition_id, league_id, points) " \
             "VALUES (" \
             "(SELECT id FROM users WHERE uid=%s), " \
             "(SELECT id FROM competitions WHERE code=%s), " \
@@ -20,9 +20,9 @@ class PenaltyRepository(object):
             cursor.execute(sql, (uid, competition_code, league_id, points))
             self.connection.commit()
 
-    def get_penalties(self, competition_code: str, league_id: int) -> None:
+    def get_penalties(self, competition_code: str, league_id: int) -> list[Penalty]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT user_id, competition_id, SUM(points) as points FROM penalties " \
+            sql = "SELECT user_id, competition_id, league_id, SUM(points) as points FROM penalties " \
                   "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
                   "AND league_id=%s " \
                   "GROUP BY user_id, competition_id"

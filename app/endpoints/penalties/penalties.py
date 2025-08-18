@@ -36,22 +36,20 @@ class Penalties(Resource):
 
         return self.utils.success_response()
 
-    def delete(self, competition_code: str, league_id: int):
+    def delete(self, competition_code: str, league_id: int, uid: str):
+        print("Input: ", str(request))
         args = parser.parse_args()
         try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_admin(uid)
+            auth_uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+            self.utils.assert_admin(auth_uid)
             self.utils.assert_competition_exists(competition_code)
         except UserNotAdminException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
             return e.to_api_output()
-        if not request.is_json:
-            return self.utils.bad_request()
-        print("Input: ", request.json)
+    
 
-        user_uid = str(request.json["uid"])
-        self.penalty_db.delete_penalty(competition_code, league_id, user_uid)
+        self.penalty_db.delete_penalty(competition_code, league_id, uid)
 
         return self.utils.success_response()
 

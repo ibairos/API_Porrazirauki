@@ -43,4 +43,4 @@ api.add_resource(TeamSynonyms, "/team_synonyms", "/team_synonyms/<string:competi
 api.add_resource(Users, "/users/<int:league_id>")
 api.add_resource(Notifications, "/notifications/<int:league_id>")
 api.add_resource(Palmares, "/palmares/<int:league_id>")
-api.add_resource(Penalties, "/penalties/<string:competition_code>/<int:league_id>")
+api.add_resource(Penalties, "/penalties/<string:competition_code>/<int:league_id>", "/penalties/<string:competition_code>/<int:league_id>/<string:uid>")
