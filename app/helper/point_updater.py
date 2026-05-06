@@ -75,28 +75,22 @@ class PointUpdater(object):
         return [*stage_points, *stage_gc_points]
 
     def get_gc_points(self, competition: Competition, stage: int, use_alternate_source: bool) -> list[PointsItem]:
-        if not use_alternate_source:
-            final_gc_results = self.results_db.get_final_gc_results(competition)
-            final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
-            final_green_points = self.get_points_for_results(self.results_db.get_final_points_results(competition), stage,
-                                                            points_per_result.FINAL_GREEN)
-            final_youth_points = self.get_points_for_results(self.results_db.get_final_youth_results(competition), stage,
-                                                            points_per_result.FINAL_YOUTH)
-            final_kom_points = self.get_points_for_results(self.results_db.get_final_kom_results(competition), stage,
-                                                        points_per_result.FINAL_KOM)
-            final_teams_points = self.get_teams_points(self.results_db.get_final_teams_results(competition)[0], competition)
-            final_first_basque_points = self.get_first_basque_points(final_gc_results)
+        source = self.alternate_results_db if use_alternate_source else self.results_db
+        final_gc_results = source.get_final_gc_results(competition)
+        final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
+        final_green_points = self.get_points_for_results(
+            source.get_final_points_results(competition), stage, points_per_result.FINAL_GREEN)
+        final_youth_points = self.get_points_for_results(
+            source.get_final_youth_results(competition), stage, points_per_result.FINAL_YOUTH)
+        final_kom_points = self.get_points_for_results(
+            source.get_final_kom_results(competition), stage, points_per_result.FINAL_KOM)
+        teams_results = source.get_final_teams_results(competition)
+        if teams_results:
+            final_teams_points = self.get_teams_points(teams_results[0], competition)
         else:
-            final_gc_results = self.alternate_results_db.get_final_gc_results(competition)
-            final_gc_points = self.get_points_for_results(final_gc_results[0:25], stage, points_per_result.FINAL_GC)
-            final_green_points = self.get_points_for_results(self.alternate_results_db.get_final_points_results(competition), stage,
-                                                            points_per_result.FINAL_GREEN)
-            final_youth_points = self.get_points_for_results(self.alternate_results_db.get_final_youth_results(competition), stage,
-                                                            points_per_result.FINAL_YOUTH)
-            final_kom_points = self.get_points_for_results(self.alternate_results_db.get_final_kom_results(competition), stage,
-                                                        points_per_result.FINAL_KOM)
-            final_teams_points = self.get_teams_points(self.alternate_results_db.get_final_teams_results(competition)[0], competition)
-            final_first_basque_points = self.get_first_basque_points(final_gc_results)
+            self.logger.warning("No final team results for %s; skipping team points.", competition.code)
+            final_teams_points = []
+        final_first_basque_points = self.get_first_basque_points(final_gc_results)
         return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
                 *final_teams_points, *final_first_basque_points]
 
