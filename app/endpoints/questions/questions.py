@@ -7,6 +7,7 @@ from app.database.repository.question_repository import QuestionRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
 from app.model import Question
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -16,6 +17,7 @@ class Questions(Resource):
     def __init__(self):
         self.db = QuestionRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self, competition_code: str, league_id: int):
         args = parser.parse_args()
@@ -51,7 +53,7 @@ class Questions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         question = Question.from_external_model(request.json['question'])
         self.db.add_question(competition_code, question)

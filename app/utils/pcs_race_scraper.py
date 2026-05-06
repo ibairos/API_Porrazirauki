@@ -4,9 +4,12 @@ from scrapy.signalmanager import dispatcher
 from scrapy.crawler import CrawlerRunner
 from crochet import setup, wait_for
 
+from app.utils.logger import Logger
+
 setup()  # Initialize crochet
 
 BASE_URL = 'https://www.procyclingstats.com/race/'
+logger = Logger(__name__)
 
 def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
     results = []
@@ -28,7 +31,7 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
             # Find all divs that contain tables (at any level)
             table_query = '//div[(contains(@class, "resTab") and .//table)]'
             all_divs_with_tables = response.xpath(table_query)
-            print(f"Found {len(all_divs_with_tables)} divs containing tables with query: {table_query}")
+            logger.info(f"Found {len(all_divs_with_tables)} divs containing tables with query: {table_query}")
             
             # Filter to keep only the visible ones
             truly_visible_divs = []
@@ -45,7 +48,7 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
                 if not is_hidden and not has_hidden_parent:
                     truly_visible_divs.append(div)
             
-            print(f"Found {len(truly_visible_divs)} visible divs with tables")
+            logger.info(f"Found {len(truly_visible_divs)} visible divs with tables")
             
             table_counter = 0
             for div_index, div in enumerate(truly_visible_divs):
@@ -108,7 +111,7 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
                             table_data.append(row_data)
                     
                     if table_data:
-                        print(f"Extracted data from table {table_counter} with {len(table_data)} rows")
+                        logger.info(f"Extracted data from table {table_counter} with {len(table_data)} rows")
                         table_counter += 1
                         # Yield each row as a separate item
                         for row in table_data:
@@ -123,90 +126,48 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
             self.start_urls = [start_url]
         
         def parse(self, response):
-            # Find all divs that contain tables (at any level)
-            all_divs_with_tables = response.xpath('//div[contains(@class, "result-cont") and .//table[contains(@class, "results-ttt")]]')
-            print(f"Found {len(all_divs_with_tables)} divs containing tables")
+            # Find all divs that contain the ttt results
+            table_query = '//div[(contains(@class, "resTab") and .//ul[contains(@class, "ttt-results")])]'
+            all_divs_with_results = response.xpath(table_query)
+            logger.info(f"Found {len(all_divs_with_results)} divs containing ttt results")
             
-            # Filter to keep only the visible ones
-            truly_visible_divs = []
-            for div in all_divs_with_tables:
-                # Check if this div is hidden with display:none
-                is_hidden = (
-                    (div.xpath('@style').get('') and 'display:none' in div.xpath('@style').get('')) or
-                    'hide' in div.xpath('@class').get('')
-                )
-
-                # Check if any parent div has display:none
-                has_hidden_parent = div.xpath('ancestor::div[contains(@style, "display:none")]')
-                
-                if not is_hidden and not has_hidden_parent:
-                    truly_visible_divs.append(div)
-            
-            print(f"Found {len(truly_visible_divs)} visible divs with tables")
-            
-            table_counter = 0
-            for div_index, div in enumerate(truly_visible_divs):
+            for div_index, div in enumerate(all_divs_with_results):
                 # Find all tables within this div at any level
-                tables = div.xpath('.//table')
+                team_results = div.xpath('.//ul[contains(@class, "ttt-results")]/li')
                 
-                for table_index, table in enumerate(tables):
-                    table_data = []
-                    
-                    # Extract headers
-                    headers = []
-                    for th in table.css('th'):
-                        header_text = ' '.join(th.css('*::text').getall()).strip()
-                        headers.append(header_text if header_text else f"Column_{len(headers)}")
-                    
-                    # If no headers found, try first row or create dummy headers
-                    if not headers and table.css('tr'):
-                        first_row = table.css('tr')[0]
-                        cell_count = len(first_row.css('td'))
-                        headers = [f"Column_{i}" for i in range(cell_count)] if cell_count else []
-                    
-                    # Extract rows
-                    for row in table.css('tr'):
-                        cells = row.css('td')
-                        if not cells:  # Skip header rows
-                            continue
-                        
-                        row_data = {}
-                        for i, cell in enumerate(cells):
-                            # Use header if available, otherwise use column index
-                            header = headers[i] if i < len(headers) else f"Column_{i}"
-                            # Extract text content
-                            cell_text = ' '.join(cell.css('*::text').getall()).strip().split('    ')[0]
-                            row_data[header] = cell_text
-                            # Extract link (if present) in the cell
-                            link = cell.xpath('.//a/@href').get()
-                            if link:
-                                row_data[f"{header}_link"] = link
-                        
-                        if row_data:  # Only add non-empty rows
-                            row_data['table_id'] = f"table_{table_counter}"
-                            table_data.append(row_data)
-                    
-                    clean_table_data = []
-                    current_team = None
-                    current_position = 999
-                    for row in table_data:
-                        if row.get('Pos.') != "" and row.get('Pos.') != current_position:
-                            current_team = row.get('Team')
-                            current_position = row.get('Pos.')
-                        else:
-                            clean_table_item = row.copy()
-                            clean_table_item['Rider'] = clean_table_item['Team']
-                            clean_table_item['Team'] = current_team
-                            clean_table_item['Rnk'] = current_position
-                            clean_table_item['Rider_link'] = clean_table_item['Team_link']
-                            clean_table_data.append(clean_table_item)
+                for result_index, team_result in enumerate(team_results):
+                    if "hideIfMobile" in team_result.xpath('@class').get(''):
+                        continue
+                    # Extract team position, name, and link
+                    team_pos = team_result.xpath('.//div[contains(@class, "w10")]/text()').get('').strip()
+                    team_link = team_result.xpath('.//div[contains(@class, "w90")]/a/@href').get('')
 
-                    if clean_table_data:
-                        print(f"Extracted data from table {table_counter} with {len(clean_table_data)} rows")
-                        table_counter += 1
-                        # Yield each row as a separate item
-                        for row in clean_table_data:
-                            yield row
+                    # Find the table with riders
+                    table = team_result.xpath('.//table')
+
+                    for row in table.xpath('.//tr'):
+                        cells = row.xpath('./td')
+                        if not cells:
+                            continue
+                        rider_cell = cells[0]
+                        # Get all text nodes inside <span class="uppercase"> and make them uppercase
+                        rider_name_parts = rider_cell.xpath('.//a/span[@class="uppercase"]/text()').getall()
+                        rider_name_upper = ' '.join([part.upper() for part in rider_name_parts]).strip()
+                        # Get the rest of the rider name (outside <span class="uppercase">)
+                        rider_firstname = rider_cell.xpath('.//a/text()').get('').strip()
+                        rider_fullname = f"{rider_name_upper} {rider_firstname}".strip()
+                        rider_link = rider_cell.xpath('.//a/@href').get('')
+                        rider_team = rider_cell.xpath('.//div[contains(@class, "showIfMobile")]/text()').get('')
+
+                        row_data = {
+                            'Team': rider_team,
+                            'Team_link': team_link,
+                            'Rider': rider_fullname,
+                            'Rider_link': rider_link,
+                            'Rnk': team_pos,
+                        }
+                        logger.info(f"Yielding row_data: {row_data}") 
+                        yield row_data
     
     @wait_for(180)  # Wait up to 180 seconds for the crawl to finish
     def _crawl():
@@ -219,13 +180,13 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
         dispatcher.connect(collect_items, signal=signals.item_scraped)
 
         full_url = BASE_URL + url.lstrip('/')  # Ensure proper URL formatting
-        print(f"Crawling URL: {full_url}")  # Debug print
+        logger.info(f"Crawling URL: {full_url} with isTTT={isTTT}")  # Debug print
         
         return runner.crawl(TTTTableSpider if isTTT else ResultsTableSpider, start_url=full_url)
 
     # Just call _crawl() directly - crochet handles the reactor
     _crawl()
 
-    print(f"Final results count: {len(results)}")
+    logger.info(f"Final results count: {len(results)}")
 
     return results

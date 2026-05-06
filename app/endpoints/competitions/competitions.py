@@ -8,6 +8,7 @@ from app.database.repository.exception import CompetitionExistsException, Compet
 from app.database.repository.exception.auth_exceptions import UserNotAdminException, UserForbiddenException
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model.competition import Competition
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -17,6 +18,7 @@ class Competitions(Resource):
     def __init__(self):
         self.db = CompetitionRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self):
         args = parser.parse_args()
@@ -38,7 +40,7 @@ class Competitions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         competition = Competition.from_external_model(request.json["competition"])
         try:
@@ -57,7 +59,7 @@ class Competitions(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         competition = Competition.from_external_model(request.json["competition"])
         try:

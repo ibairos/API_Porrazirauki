@@ -7,6 +7,7 @@ from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
 from app.database.repository.team_name_repository import TeamNameRepository
 from app.model import TeamSynonym
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -17,6 +18,7 @@ class TeamSynonyms(Resource):
         self.teams_db = TeamRepository()
         self.names_db = TeamNameRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def post(self, competition_code: str):
         args = parser.parse_args()
@@ -28,7 +30,7 @@ class TeamSynonyms(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         team_names = list({rider.team for rider in riders})
@@ -47,7 +49,7 @@ class TeamSynonyms(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         synonyms = list(map(lambda c: TeamSynonym.from_external_model(c), request.json['synonyms']))
 

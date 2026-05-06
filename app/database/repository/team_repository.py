@@ -3,6 +3,7 @@ from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import TeamNotFoundException, RiderMembershipNotFoundException
 from app.database.repository.team_name_repository import TeamNameRepository
 from app.model import Team, TeamAndSynonyms
+from app.utils.logger import Logger
 
 
 class TeamRepository(object):
@@ -10,6 +11,7 @@ class TeamRepository(object):
         self.connection = DBAdapter().connection
         self.team_name_db = TeamNameRepository()
         self.competition_repository = CompetitionRepository()
+        self.logger = Logger(__name__)
 
     def get_teams(self) -> list[Team]:
         with self.connection.cursor() as cursor:
@@ -50,8 +52,8 @@ class TeamRepository(object):
             raise TeamNotFoundException()
 
     def get_team_id_from_name_and_year(self, team_name: str, year: int) -> int:
-        print(team_name)
-        print(year)
+        self.logger.info(team_name)
+        self.logger.info(year)
         with self.connection.cursor() as cursor:
             sql = "SELECT teams.id as id " \
                   "FROM teams JOIN team_names " \

@@ -1,11 +1,14 @@
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
 
+from app.utils.logger import Logger
+
 from .base import init_driver
 from selenium import webdriver
 
 BASE_URL: str = "https://www.procyclingstats.com/teams.php?{args}"
 TEAMS_BY_YEAR_URL: str = BASE_URL.format(args="year={year}")
+logger = Logger(__name__)
 
 
 def scrap_teams_by_year(year: int) -> list:
@@ -56,7 +59,7 @@ def scrap_teams_by_year(year: int) -> list:
                 rider['img'] = driver.find_element(By.XPATH, "//div[contains(@class, 'rdr-img-cont')]") \
                     .find_element(By.XPATH, ".//img").get_attribute('src')
             except NoSuchElementException:
-                print("Could not find img for '" + rider["preferred_name"] + "' in '" + rider["link"] + "'")
+                logger.error("Could not find img for '" + rider["preferred_name"] + "' in '" + rider["link"] + "'")
             rider['country'] = driver.find_element(By.XPATH, "//div[contains(@class, 'rdr-info-cont')]") \
                 .find_element(By.XPATH, ".//a[contains(@class, 'black')]").get_attribute('innerHTML')
 
@@ -70,7 +73,7 @@ def scrap_teams_by_year(year: int) -> list:
 if __name__ == "__main__":
     # You can call this function with any URL
     url = "race/paris-nice/2025/stage-3"
-    json_tables = scrape_race_result(url, isTTT=True, log_level='INFO')
+    json_tables = scrap_teams_by_year(url, isTTT=True, log_level='INFO')
     
     # Print the JSON output
-    print(json_tables)
+    logger.info(json_tables)

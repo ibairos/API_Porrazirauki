@@ -6,7 +6,10 @@ from scrapy.signalmanager import dispatcher
 import logging
 import json
 
+from app.utils.logger import Logger
+
 BASE_URL = 'https://www.procyclingstats.com/'
+logger = Logger(__name__)
 
 def scrape_race_result(url, log_level='ERROR'):
     results = []
@@ -125,4 +128,4 @@ if __name__ == "__main__":
     json_tables = scrape_race_result(url, log_level='INFO')
     
     # Print the JSON output
-    print(json_tables)
+    logger.info(json_tables)
