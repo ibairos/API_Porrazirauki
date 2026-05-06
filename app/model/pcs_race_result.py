@@ -44,8 +44,8 @@ class PCSRaceResult(object):
         words = name.split(" ")
         for index, word in enumerate(words):
             if not PCSRaceResult.word_is_upper(word):
-                x = index
-                return " ".join([*words[x:], *words[:x]])
+                return " ".join([*words[index:], *words[:index]])
+        return name
 
     @staticmethod
     def word_is_upper(word: str) -> bool:
