@@ -2,6 +2,6 @@ from .auth_exceptions import UserExistsException, UserForbiddenException, UserNo
 from .competition_exceptions import CompetitionExistsException, CompetitionDoesNotExistException, \
     CompetitionNotStartedException, CompetitionStartedException
 from .league_exceptions import LeagueNotFoundException, UserAlreadyInLeagueException, UserNotInLeagueException, \
-    LeagueAlreadyExistsException, WrongPasswordException
+    LeagueAlreadyExistsException, WrongPasswordException, MissingPasswordException
 from .team_exceptions import TeamNotFoundException, RiderMembershipNotFoundException
 from .rider_exceptions import RiderNotFoundException, RiderInscriptionNotFoundException

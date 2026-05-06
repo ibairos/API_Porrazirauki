@@ -5,7 +5,8 @@ from flask import request
 from flask_restful import Resource, reqparse
 
 from app.database.repository.exception.auth_exceptions import UserForbiddenException
-from app.database.repository.exception.league_exceptions import UserAlreadyInLeagueException, LeagueNotFoundException, WrongPasswordException
+from app.database.repository.exception.league_exceptions import UserAlreadyInLeagueException, LeagueNotFoundException, \
+    WrongPasswordException, MissingPasswordException
 from app.database.repository.league_repository import LeagueRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.utils.logger import Logger
@@ -43,12 +44,15 @@ class Memberships(Resource):
         self.logger.info(f"Input: {request.json}")
 
         league_id = request.json["league_id"]
-        password = hashlib.sha256(dict(request.json).get("password", "").encode('utf-8')).hexdigest()
+        raw_password = request.json.get("password") or ""
+        password = hashlib.sha256(raw_password.encode('utf-8')).hexdigest()
         try:
             self.db.create_membership(uid, league_id, password)
         except UserAlreadyInLeagueException as e:
             return e.to_api_output()
         except LeagueNotFoundException as e:
+            return e.to_api_output()
+        except MissingPasswordException as e:
             return e.to_api_output()
         except WrongPasswordException as e:
             return e.to_api_output()
