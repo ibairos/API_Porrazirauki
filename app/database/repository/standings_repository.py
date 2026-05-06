@@ -38,14 +38,14 @@ class StandingsRepository(object):
             user_id = row["user_id"]
             qrow = question_totals.get(user_membership_id)
             questions_points = qrow["questions_points"] if qrow else 0
-            # Preserve exact pre-refactor behaviour: the old code set
-            # `answered_questions = len(questions_poll) > 0`, where
-            # `questions_poll` was a list built with one entry per user who
-            # has any riders_poll row — so the flag was True for every user
-            # returned by get_standings. Until the mobile client changes
-            # shape we keep that invariant. (Tracked as a follow-up bug: the
-            # flag is meaningless as long as it's always True.)
-            answered_questions = True
+            # The pre-refactor code always set this flag to True because it
+            # was derived from a list that happened to be populated for every
+            # user with a riders_poll row. The flag's name clearly means
+            # "did this user submit at least one question answer?", so we now
+            # populate it from the authoritative answered_count coming out of
+            # _get_question_totals.
+            answered_questions = bool(qrow and qrow["answered_count"] > 0)
+
             user_penalty = penalty_points_by_user.get(user_id, 0)
             lineup_points = int(row["lineup_points"] or 0)
             total_points = lineup_points + questions_points - user_penalty
