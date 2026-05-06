@@ -1,5 +1,3 @@
-from functools import reduce
-
 from app.database.repository.penalties_repository import PenaltyRepository
 from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
@@ -35,7 +33,7 @@ class StandingsRepository(object):
                 position=0,
                 user=rider_poll.username,
                 points=total_points,
-                value=reduce((lambda x, y: x + y), list(map(lambda l: l.value, rider_poll.riders))),
+                value=sum(l.value for l in rider_poll.riders),
                 lineup_points=lineup_points,
                 questions_points=questions_points,
                 penalty_points=user_penalty,
