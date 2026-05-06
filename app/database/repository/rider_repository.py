@@ -129,7 +129,10 @@ class RiderRepository(object):
         RiderNotFoundException (PointUpdater does, preserving BUG-001
         semantics).
         """
-        unique_names = list({name for name in rider_names if name})
+        # dict.fromkeys preserves first-seen order (Python 3.7+); using a
+        # plain set leaves ordering undefined, which makes slow-query logs
+        # noisy and can hurt plan-cache reuse on subsequent invocations.
+        unique_names = list(dict.fromkeys(name for name in rider_names if name))
         if not unique_names:
             return {}
         placeholders = ", ".join(["%s"] * len(unique_names))
