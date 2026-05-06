@@ -35,12 +35,18 @@ def _handle_api_exception(e: APIException):
 
 # Parse CORS_ORIGINS: '*' keeps today's permissive behavior, while a
 # comma-separated list restricts to exactly those origins. Whitespace is
-# stripped; empty entries are discarded.
+# stripped; empty entries are discarded. A value that parses to an empty
+# list (e.g. ',,,' or '   ,') is treated as an operator mistake and we
+# refuse to start rather than silently disable CORS for every caller.
 _cors_raw = app.config.get('CORS_ORIGINS') or '*'
 if _cors_raw.strip() == '*':
     CORS(app)
 else:
     _cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip()]
+    if not _cors_origins:
+        raise RuntimeError(
+            "CORS_ORIGINS resolved to an empty list. Set '*' explicitly "
+            "or provide at least one origin.")
     CORS(app, origins=_cors_origins)
 
 _firebase_cert = os.environ.get('FIREBASE_CERT') or os.path.join(_REPO_ROOT, 'auth.json')
