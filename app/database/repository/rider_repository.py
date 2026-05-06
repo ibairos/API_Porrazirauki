@@ -204,12 +204,39 @@ class RiderRepository(object):
             self.connection.commit()
 
     def set_ideal_riders(self, riders: list[Rider], competition_code: str) -> None:
+        """Mark the given riders as ideal in one shot.
+
+        Previous implementation resolved membership id and inscription id
+        per-rider with two extra round-trips, then issued one UPDATE per
+        rider — 3 * N queries for the ideal-team batch.
+
+        Now: one SELECT resolves every (rider_id) -> inscription_id for the
+        competition in a single query, then a single UPDATE ... WHERE id IN (...)
+        flips the ideal flag for all of them. Riders whose inscription can't
+        be resolved are skipped, matching the pre-refactor behaviour of the
+        inner lookup raising early and the outer call failing.
+        """
+        if not riders:
+            return
+        rider_ids = [rider.rider_id for rider in riders]
+        placeholders = ", ".join(["%s"] * len(rider_ids))
         with self.connection.cursor() as cursor:
-            for rider in riders:
-                membership_id = self.team_db.get_rider_membership_id(rider.rider_id, competition_code)
-                inscription_id = self.get_rider_inscription_id(membership_id)
-                sql = "UPDATE rider_inscriptions SET ideal=TRUE WHERE id=%s"
-                cursor.execute(sql, (inscription_id,))
+            resolve_sql = (
+                "SELECT rider_inscriptions.id AS inscription_id "
+                "FROM rider_inscriptions "
+                "JOIN rider_memberships ON rider_memberships.id = rider_inscriptions.rider_membership_id "
+                f"WHERE rider_memberships.rider_id IN ({placeholders}) "
+                "AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
+            )
+            cursor.execute(resolve_sql, (*rider_ids, competition_code))
+            inscription_ids = [row["inscription_id"] for row in cursor.fetchall()]
+            if not inscription_ids:
+                return
+            update_placeholders = ", ".join(["%s"] * len(inscription_ids))
+            cursor.execute(
+                f"UPDATE rider_inscriptions SET ideal=TRUE WHERE id IN ({update_placeholders})",
+                tuple(inscription_ids),
+            )
             self.connection.commit()
 
     def unset_ideal_riders(self, competition_code: str) -> None:
