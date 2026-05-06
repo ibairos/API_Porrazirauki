@@ -30,7 +30,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             STAGE_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year, stage=stage))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:STAGE_LEN]
 
     @staticmethod
@@ -38,7 +38,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             STAGE_GC_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year, stage=stage))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:STAGE_GC_LEN]
 
     @staticmethod
@@ -47,7 +47,7 @@ class PCSRepositoryCustom(object):
             STAGE_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year, stage=stage), isTTT=True)
         results = list(filter(lambda x: x.position <= STAGE_TTT_LEN,
                               map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results)))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results
 
     @staticmethod
@@ -55,7 +55,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             FINAL_GC_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_GC_LEN]
 
     @staticmethod
@@ -63,7 +63,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             FINAL_POINTS_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_POINTS_LEN]
 
     @staticmethod
@@ -71,7 +71,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             FINAL_KOM_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_KOM_LEN]
 
     @staticmethod
@@ -79,7 +79,7 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             FINAL_YOUTH_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year))
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_YOUTH_LEN]
 
     @staticmethod
@@ -87,5 +87,5 @@ class PCSRepositoryCustom(object):
         results = scrape_race_result(
             FINAL_TEAMS_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year), TEAM_MANDATORY_FIELD)
         results = list(map(lambda t: PCSRaceResult.from_custom_scraper_model(t, False), results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_TEAMS_LEN]

@@ -20,7 +20,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{stage}").results()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:STAGE_LEN]
 
     @staticmethod
@@ -28,7 +28,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{stage}").gc()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:STAGE_GC_LEN]
 
     @staticmethod
@@ -37,7 +37,7 @@ class PCSRepository(object):
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{stage}").results()
         results = list(filter(lambda x: x.position <= STAGE_TTT_LEN,
                               map(lambda t: PCSRaceResult.from_external_model(t), stage_results)))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results
 
     @staticmethod
@@ -45,7 +45,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{competition.number_of_stages}").gc()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_GC_LEN]
 
     @staticmethod
@@ -53,7 +53,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{competition.number_of_stages}").points()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_POINTS_LEN]
 
     @staticmethod
@@ -61,7 +61,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{competition.number_of_stages}").kom()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_KOM_LEN]
 
     @staticmethod
@@ -69,7 +69,7 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{competition.number_of_stages}").youth()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_YOUTH_LEN]
 
     @staticmethod
@@ -77,5 +77,5 @@ class PCSRepository(object):
         stage_results = Stage(
             f"race/{competition.get_pcs_competition_code()}/{competition.year}/stage-{competition.number_of_stages}").teams()
         results = list(map(lambda t: PCSRaceResult.from_external_model(t), stage_results))
-        sorted(results, key=lambda d: d.position)
+        results.sort(key=lambda d: d.position)
         return results[:FINAL_TEAMS_LEN]
