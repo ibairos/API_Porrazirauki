@@ -6,6 +6,7 @@ from app.database.repository.exception import UserNotAdminException, Competition
 from app.database.repository.point_repository import PointRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.helper import PointUpdater
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -16,6 +17,7 @@ class Points(Resource):
         self.utils = EndpointUtils()
         self.updater = PointUpdater()
         self.points_db = PointRepository()
+        self.logger = Logger(__name__)
 
     def put(self, competition_code: str, stage: int):
         args = parser.parse_args()
@@ -29,7 +31,7 @@ class Points(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         is_ttt = bool(request.json["isTTT"])
         use_alternate_source = bool(request.json["useAlternateSource"] if "useAlternateSource" in request.json else False)

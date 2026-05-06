@@ -5,6 +5,7 @@ from app.database.repository.exception import UserForbiddenException, Competitio
     LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException
 from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
+from app.utils.logger import Logger
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import UserAnswer
 
@@ -17,6 +18,7 @@ class Answers(Resource):
         self.db = QuestionsPollRepository()
         self.questions_db = QuestionRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self, competition_code: str, league_id: int):
         args = parser.parse_args()
@@ -60,7 +62,7 @@ class Answers(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
         self.db.save_user_answers(uid, league_id, competition_code, user_answers)
@@ -81,7 +83,7 @@ class Answers(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
         self.db.select_answers(competition_code, user_answers)

@@ -44,8 +44,8 @@ class PCSRepositoryCustom(object):
     @staticmethod
     def get_stage_ttt_results(competition: Competition, stage: int) -> list[PCSRaceResult]:
         results = scrape_race_result(
-            STAGE_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year, stage=stage))
-        results = list(filter(lambda x: x['Rnk'] <= STAGE_TTT_LEN,
+            STAGE_URL.format(race_name=competition.get_pcs_competition_code(), year=competition.year, stage=stage), isTTT=True)
+        results = list(filter(lambda x: x.position <= STAGE_TTT_LEN,
                               map(lambda t: PCSRaceResult.from_custom_scraper_model(t), results)))
         sorted(results, key=lambda d: d.position)
         return results

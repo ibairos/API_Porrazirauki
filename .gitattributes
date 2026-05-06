@@ -1,0 +1,3 @@
+# Enforce LF line endings for all text files to avoid CRLF-vs-LF churn
+# when syncing code between machines (e.g. local ↔ remote server).
+* text=auto eol=lf

@@ -8,6 +8,7 @@ from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
 from app.model import Rider
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -17,6 +18,7 @@ class Lineups(Resource):
     def __init__(self):
         self.db = RidersPollRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self, competition_code: str, league_id: int, stage: int = None):
         args = parser.parse_args()
@@ -59,7 +61,7 @@ class Lineups(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         self.db.save_user_lineups(uid, competition_code, league_id, riders)

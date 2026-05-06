@@ -7,6 +7,7 @@ from app.database.repository.team_repository import TeamRepository
 from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
 from app.common import points_per_result
 from app.utils import fetch_ideal_team
+from app.utils.logger import Logger
 
 
 class PointUpdater(object):
@@ -17,6 +18,7 @@ class PointUpdater(object):
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
         self.teams_db = TeamRepository()
+        self.logger = Logger(__name__)
 
     def update(self, competition_code: str, stage: int, is_ttt: bool, use_alternate_source: bool) -> None:
         competition: Competition = self.comp_db.get_competition(competition_code)
@@ -42,8 +44,7 @@ class PointUpdater(object):
         if not use_alternate_source:
             stage_points = self.get_points_for_results(self.results_db.get_stage_results(competition, stage), stage,
                                                     points_per_result.STAGE_NORMAL)
-            stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage,
-                                                        points_per_result.STAGE_GC)
+            stage_gc_points = self.get_points_for_results(self.results_db.get_stage_gc_results(competition, stage), stage, points_per_result.STAGE_GC)
         else:
             stage_points = self.get_points_for_results(self.alternate_results_db.get_stage_results(competition, stage), stage,
                                                     points_per_result.STAGE_NORMAL)
@@ -103,7 +104,7 @@ class PointUpdater(object):
         return list(map(lambda r: self.get_points_item(r, stage, points), results))
 
     def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
-        print(result.get_external_model())
+        self.logger.info(result.get_external_model())
         total_points: int = points[result.position - 1]
         rider_id = self.riders_db.get_rider_id_from_name(result.name)
         return PointsItem(rider_id, stage, total_points)
@@ -140,3 +141,4 @@ class PointUpdater(object):
             return StageType.LAST
         else:
             return StageType.NORMAL
+ 

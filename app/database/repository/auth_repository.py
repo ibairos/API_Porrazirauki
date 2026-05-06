@@ -6,11 +6,13 @@ from firebase_admin.auth import InvalidIdTokenError, ExpiredIdTokenError, Revoke
 from app.database import DBAdapter
 from app.database.repository.exception import UserExistsException
 from app.model import User
+from app.utils.logger import Logger
 
 
 class AuthRepository(object):
     def __init__(self):
         self.connection: pymysql.Connection = DBAdapter().connection
+        self.logger = Logger(__name__)
 
     def create_user(self, user: User, auth_token: str) -> None:
         if self.user_exists(user.uid):
@@ -110,7 +112,7 @@ class AuthRepository(object):
             auth.verify_id_token(auth_token)
             return True
         except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, CertificateFetchError, UserDisabledError) as e:
-            print('Error verifying token:', e)
+            self.logger.error('Error verifying token:', e)
             self.remove_token(auth_token)
-            print('Token removed from database')
+            self.logger.info('Token removed from database')
             return False

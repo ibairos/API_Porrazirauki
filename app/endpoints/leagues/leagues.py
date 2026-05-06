@@ -7,6 +7,7 @@ from app.database.repository.exception import UserForbiddenException, LeagueAlre
 from app.database.repository.league_repository import LeagueRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import League
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -16,6 +17,7 @@ class Leagues(Resource):
     def __init__(self):
         self.db = LeagueRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self):
         args = parser.parse_args()
@@ -36,7 +38,7 @@ class Leagues(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         league = League.from_external_model(request.json["league"])
         try:

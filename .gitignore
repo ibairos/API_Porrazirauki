@@ -119,3 +119,7 @@ pyvenv.cfg
 
 # Submodule
 app/procyclingstats/
+
+# Gunicorn runtime logs
+access
+error

@@ -9,6 +9,7 @@ from app.database.repository.exception import UserForbiddenException, Competitio
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
+from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()
 parser.add_argument('x-auth-token', location='headers')
@@ -18,6 +19,7 @@ class Riders(Resource):
     def __init__(self):
         self.db = RiderRepository()
         self.utils = EndpointUtils()
+        self.logger = Logger(__name__)
 
     def get(self, competition_code: str = None, league_id: int = None):
         args = parser.parse_args()
@@ -58,7 +60,7 @@ class Riders(Resource):
             return e.to_api_output()
         if not request.is_json:
             return self.utils.bad_request()
-        print("Input: ", request.json)
+        self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         try:
