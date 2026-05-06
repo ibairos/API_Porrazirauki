@@ -1,5 +1,3 @@
-import json
-
 from flask import request
 from flask_restful import Resource, reqparse
 
@@ -27,8 +25,11 @@ class SignOut(Resource):
         try:
             self.utils.assert_valid_auth_token(auth_token)
         except UserForbiddenException as e:
-            self.logger.info("UserForbiddenException when signing out. Ignoring.: ", e)
-            pass
+            # Sign-out is idempotent: a missing/expired/invalid token should
+            # still produce a successful response (the client is already
+            # effectively signed out).
+            self.logger.info("Ignoring invalid token on sign-out: %s", e)
+            return self.utils.success_response()
 
         self.db.remove_token(auth_token)
 
