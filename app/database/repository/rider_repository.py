@@ -119,6 +119,46 @@ class RiderRepository(object):
                 return synonym_result["id"]
             raise RiderNotFoundException("Rider not found by name: {name}".format(name=rider_name))
 
+    def get_rider_ids_from_names(self, rider_names: list[str]) -> dict[str, int]:
+        """Resolve many rider names to rider ids in one shot.
+
+        Preserves the lookup order of get_rider_id_from_name: preferred names
+        win over synonyms. Duplicate input names collapse into a single
+        dictionary entry. Names that can't be resolved are simply absent from
+        the returned dict — callers decide whether to raise
+        RiderNotFoundException (PointUpdater does, preserving BUG-001
+        semantics).
+        """
+        unique_names = list({name for name in rider_names if name})
+        if not unique_names:
+            return {}
+        placeholders = ", ".join(["%s"] * len(unique_names))
+        result: dict[str, int] = {}
+        with self.connection.cursor() as cursor:
+            preferred_sql = (
+                "SELECT rider_names.name AS name, riders.id AS id "
+                "FROM riders JOIN rider_names ON riders.rider_name_id = rider_names.id "
+                f"WHERE rider_names.name IN ({placeholders})"
+            )
+            cursor.execute(preferred_sql, tuple(unique_names))
+            for row in cursor.fetchall():
+                result[row["name"]] = row["id"]
+            unresolved = [name for name in unique_names if name not in result]
+            if unresolved:
+                synonym_placeholders = ", ".join(["%s"] * len(unresolved))
+                synonym_sql = (
+                    "SELECT rider_name_synonyms.synonym AS name, riders.id AS id "
+                    "FROM riders "
+                    "JOIN rider_names ON riders.rider_name_id = rider_names.id "
+                    "JOIN rider_name_synonyms "
+                    "  ON rider_names.id = rider_name_synonyms.preferred_name_id "
+                    f"WHERE rider_name_synonyms.synonym IN ({synonym_placeholders})"
+                )
+                cursor.execute(synonym_sql, tuple(unresolved))
+                for row in cursor.fetchall():
+                    result.setdefault(row["name"], row["id"])
+        return result
+
     def get_rider_from_id(self, rider_id: int) -> Rider:
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
