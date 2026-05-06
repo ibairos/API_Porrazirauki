@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 
 from app.database import DBAdapter
@@ -9,8 +10,9 @@ from app.model import League
 # Sentinel representing the SHA-256 of an empty string. The client's
 # hashing layer emits this when no password was provided, and we treat
 # that as "no password" rather than "a password that happens to be empty".
-_EMPTY_SHA256 = '\
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+# Computed at import to avoid handcoded digests and the mid-literal line
+# continuation they required.
+_EMPTY_SHA256 = hashlib.sha256(b'').hexdigest()
 
 
 class LeagueRepository(object):
