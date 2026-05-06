@@ -28,14 +28,17 @@ class Logger:
             console_handler.addFilter(RequestIDFilter())
             self._logger.addHandler(console_handler)
 
-    def info(self, message):
-        self._logger.info(message)
+    def info(self, message, *args, **kwargs):
+        self._logger.info(message, *args, **kwargs)
 
-    def warning(self, message):
-        self._logger.warning(message)
+    def warning(self, message, *args, **kwargs):
+        self._logger.warning(message, *args, **kwargs)
 
-    def error(self, message, exc_info=False):
-        self._logger.error(message, exc_info=exc_info)
+    def error(self, message, *args, exc_info=False, **kwargs):
+        self._logger.error(message, *args, exc_info=exc_info, **kwargs)
 
-    def debug(self, message):
-        self._logger.debug(message)
+    def exception(self, message, *args, **kwargs):
+        self._logger.exception(message, *args, **kwargs)
+
+    def debug(self, message, *args, **kwargs):
+        self._logger.debug(message, *args, **kwargs)
