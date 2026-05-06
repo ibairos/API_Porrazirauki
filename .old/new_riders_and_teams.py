@@ -3,11 +3,24 @@ import json
 import pymysql
 from pyjarowinkler import distance
 
+PCS_BASE_URL = "https://www.procyclingstats.com/"
+
+
+def to_absolute_url(url: str | None) -> str | None:
+    """Prepend PCS_BASE_URL to a relative PCS path. Returns None if url is
+    None/empty, returns url unchanged if it is already absolute."""
+    if not url:
+        return url
+    if url.startswith("http://") or url.startswith("https://"):
+        return url
+    return f"{PCS_BASE_URL}{url.lstrip('/')}"
+
+
 class PCSRider(object):
     def __init__(self, preferred_name: str, link: str, img: str, country: str):
         self.preferred_name = preferred_name
-        self.link = link
-        self.img = img
+        self.link = to_absolute_url(link)
+        self.img = to_absolute_url(img)
         self.country = country
 
     @staticmethod
@@ -18,8 +31,8 @@ class PCSRider(object):
 class PCSTeam(object):
     def __init__(self, name: str, link: str, img: str, riders: list[PCSRider]):
         self.name = name
-        self.link = link
-        self.img = img
+        self.link = to_absolute_url(link)
+        self.img = to_absolute_url(img)
         self.riders = riders
 
     @staticmethod
@@ -70,7 +83,7 @@ def save_team(connection: pymysql.Connection, team: PCSTeam) -> int:
     team_name_id = save_team_name(connection, team)
     with connection.cursor() as cursor:
         sql = "INSERT INTO teams (team_name_id, link, img, year) VALUES (%s, %s, %s, %s)"
-        cursor.execute(sql, (team_name_id, team.link, team.img, 2024))
+        cursor.execute(sql, (team_name_id, team.link, team.img, 2026))
         cursor.connection.commit()
         return cursor.lastrowid
 
@@ -152,8 +165,8 @@ def write_teams_to_db(year: int):
         teams = json.load(json_file)
     parsed_teams = list(map(lambda t: PCSTeam.from_external_model(t), teams))
     db_connection = get_db_connection()
-    #add_riders(db_connection, parsed_teams)
-    add_teams(db_connection, parsed_teams)
+    add_riders(db_connection, parsed_teams)
+    #add_teams(db_connection, parsed_teams)
 
 
-write_teams_to_db(2025)
+write_teams_to_db(2026)

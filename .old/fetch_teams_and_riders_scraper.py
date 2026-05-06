@@ -25,10 +25,6 @@ def scrap_team_list_by_year(year: int, log_level='ERROR'):
 
     logging.getLogger('scrapy').setLevel(getattr(logging, log_level))
 
-    def collect_items(item, response, spider):
-        if isinstance(item, dict):
-            results.append(item)
-
     class AllTeamsSpider(scrapy.Spider):
         name = 'teams_spider'
 
@@ -41,20 +37,22 @@ def scrap_team_list_by_year(year: int, log_level='ERROR'):
                                                       "contains(@class, 'columns2') and contains(@class, 'mob_columns1')]")
             self.logger.info(f"Found {len(all_categories_and_teams)} categories")
 
+            seen_links = set()
             for uci_category in all_categories_and_teams:
                 for team_element in uci_category.xpath(".//a"):
                     team = dict()
                     team['link'] = team_element.xpath('./@href').get()
                     team['name'] = ' '.join(team_element.css('*::text').getall()).strip()
-                    results.append(team)
-                    yield team
+                    if team['link'] not in seen_links:
+                        seen_links.add(team['link'])
+                        results.append(team)
+                        yield team
 
     runner = CrawlerRunner({
         'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'LOG_LEVEL': log_level,
     })
 
-    dispatcher.connect(collect_items, signal=signals.item_scraped)
     yield runner.crawl(AllTeamsSpider, start_url=TEAMS_BY_YEAR_URL.format(year=year))
     return results
 
@@ -79,15 +77,19 @@ def scrap_team_info(team_info: dict, log_level='ERROR'):
         def parse(self, response):
             hydrated_team_info = dict() | team_info
             hydrated_team_info['riders'] = []
-            team_img = response.xpath("//div[contains(@class, 'mt20') and .//ul[contains(@class, 'infolist')]]")
-            hydrated_team_info['img'] = team_img.xpath('//img/@src').get()
 
-            rider_links = response.xpath("//div[contains(@class, 'ridersTab') and @data-code='name']").xpath(".//a")
+            team_img = response.xpath("//img[contains(@src, 'shirts')]/@src").get()
+            hydrated_team_info['img'] = team_img
+
+            rider_links = response.xpath(
+                "//div[contains(@class, 'riderlistcont') and contains(@class, 'name')]//a[contains(@href, 'rider/')]"
+            )
             for rider_link in rider_links:
                 rider = dict()
                 rider['link'] = rider_link.xpath("./@href").get()
                 rider['preferred_name'] = ' '.join(rider_link.css('*::text').getall()).strip()
-                hydrated_team_info['riders'].append(rider)
+                if rider['link'] and rider['preferred_name']:
+                    hydrated_team_info['riders'].append(rider)
 
             yield hydrated_team_info
 
@@ -120,18 +122,17 @@ def scrap_rider_info(rider_info: dict, log_level='ERROR'):
 
         def parse(self, response):
             hydrated_rider_info = dict() | rider_info
-            # rider['img'] = driver.find_element(By.XPATH, "//div[contains(@class, 'rdr-img-cont')]") \
-            #            .find_element(By.XPATH, ".//img").get_attribute('src')
             try:
-                hydrated_rider_info['img'] = response.xpath("//div[contains(@class, 'rdr-img-cont')]/a/img/@src").get()
+                hydrated_rider_info['img'] = response.xpath("//img[contains(@src, 'images/riders/')]/@src").get()
             except Exception as e:
                 self.logger.error(f"Error while scraping rider ({rider_info['link']}) image: {e}")
-                hydrated_rider_info['img'] = None        
+                hydrated_rider_info['img'] = None
             try:
-                rider_country = response.xpath("//div[contains(@class, 'rdr-info-cont')]/a[contains(@class, 'black')]")
-                hydrated_rider_info['country'] = ' '.join(rider_country.css('*::text').getall()).strip()
+                country_text = response.xpath("//a[starts-with(@href, 'nation/')]/text()").get()
+                hydrated_rider_info['country'] = country_text.strip() if country_text else ""
             except Exception as e:
                 self.logger.error(f"Error while scraping rider ({rider_info['link']}) country: {e}")
+                hydrated_rider_info['country'] = ""
             yield hydrated_rider_info
 
     runner = CrawlerRunner({
@@ -151,7 +152,7 @@ def scrap_teams_by_year(year: int):
     for team in team_list:
         team_info = yield scrap_team_info(team)
         riders_info = []
-        for rider in team_info['riders']:
+        for rider in team_info.get('riders', []):
             rider_info = yield scrap_rider_info(rider)
             riders_info.append(rider_info)
         team_info['riders'] = riders_info
@@ -160,8 +161,10 @@ def scrap_teams_by_year(year: int):
 
 
 if __name__ == "__main__":
-    year = 2025
+    year = 2026
     runner = CrawlerRunner()
+
+    os.makedirs('teams', exist_ok=True)
 
     @defer.inlineCallbacks
     def main():
