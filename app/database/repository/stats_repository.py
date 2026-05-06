@@ -1,5 +1,6 @@
 import pymysql
 
+from app.common import points_per_result
 from app.database import DBAdapter
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.rider_repository import RiderRepository
@@ -33,7 +34,11 @@ class StatsRepository(object):
             rider.link
         ), riders))
 
-    def get_picked_percentages(self, competition_code: str, number_of_riders: int = 12) -> dict[int, float]:
+    def get_picked_percentages(
+            self,
+            competition_code: str,
+            number_of_riders: int = points_per_result.RIDERS_PER_LINEUP,
+    ) -> dict[int, float]:
         """Compute times-picked percentage for every rider in one query.
 
         Previously each rider in /stats triggered two SELECTs
@@ -71,7 +76,12 @@ class StatsRepository(object):
                 for row in cursor.fetchall()
             }
 
-    def get_picked_percentage(self, rider_id: int, competition_code: str, number_of_riders: int = 12) -> float:
+    def get_picked_percentage(
+            self,
+            rider_id: int,
+            competition_code: str,
+            number_of_riders: int = points_per_result.RIDERS_PER_LINEUP,
+    ) -> float:
         with self.connection.cursor() as cursor:
             times_picked_sql = "SELECT COUNT(*) as times_picked " \
                                "  FROM riders JOIN riders_poll JOIN rider_inscriptions JOIN rider_memberships " \

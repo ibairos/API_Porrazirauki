@@ -10,3 +10,11 @@ FINAL_FIRST_BASQUE: list[int] = [100]
 FINAL_TEAMS: list[int] = [50]
 
 QUESTIONS: int = 50
+
+# Every league lineup contains this many riders. Used as the denominator
+# when deriving "number of submitted lineups" from the flat riders_poll
+# row count, and as the item-count cap in the ideal-team knapsack. If the
+# product ever ships a variable-size lineup, thread this through the
+# Competition model instead of bumping the constant in place.
+RIDERS_PER_LINEUP: int = 12
+
