@@ -1,8 +1,17 @@
+import hmac
+
 from app.database import DBAdapter
 from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException, \
     LeagueAlreadyExistsException
-from app.database.repository.exception.league_exceptions import WrongPasswordException
+from app.database.repository.exception.league_exceptions import WrongPasswordException, MissingPasswordException
 from app.model import League
+
+
+# Sentinel representing the SHA-256 of an empty string. The client's
+# hashing layer emits this when no password was provided, and we treat
+# that as "no password" rather than "a password that happens to be empty".
+_EMPTY_SHA256 = '\
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
 
 class LeagueRepository(object):
@@ -55,8 +64,12 @@ class LeagueRepository(object):
             raise UserAlreadyInLeagueException()
         if not self.league_exists(league_id):
             raise LeagueNotFoundException()
-        if not self.user_authorized_to_join(league_id, password):
-            raise WrongPasswordException()
+        league_to_join = self.get_league(league_id)
+        if league_to_join.private:
+            if not password or password == _EMPTY_SHA256:
+                raise MissingPasswordException()
+            if not self._password_matches(password, league_to_join.password):
+                raise WrongPasswordException()
         self.add_membership(uid, league_id)
         self.update_user_count(league_id)
 
@@ -99,7 +112,11 @@ class LeagueRepository(object):
             cursor.execute(sql, (new_league.name, new_league.private, new_league.password))
             self.connection.commit()
             league_id: int = cursor.lastrowid
-            self.create_membership(uid, league_id, new_league.password)
+            # The creator is implicitly authorized to join their own new league;
+            # bypass create_membership's password checks (which would reject a
+            # private league created with an empty password).
+            self.add_membership(uid, league_id)
+            self.update_user_count(league_id)
             return league_id
 
     def add_membership(self, uid: str, league_id: int) -> None:
@@ -112,10 +129,28 @@ class LeagueRepository(object):
             self.connection.commit()
 
     def user_authorized_to_join(self, league_id: int, password: str) -> bool:
+        """Legacy helper retained for backwards-compatibility.
+
+        create_membership now performs the authorization check inline so it
+        can distinguish "missing password" (400) from "wrong password" (401).
+        """
         league_to_join = self.get_league(league_id)
-        if league_to_join.private and password != league_to_join.password:
+        if not league_to_join.private:
+            return True
+        if not password or password == _EMPTY_SHA256:
             return False
-        return True
+        return self._password_matches(password, league_to_join.password)
+
+    @staticmethod
+    def _password_matches(submitted: str, stored: str) -> bool:
+        """Constant-time comparison between the submitted and stored hashes.
+
+        Both values are already SHA-256 hex digests of equal length, so
+        hmac.compare_digest is safe and avoids timing side-channels.
+        """
+        if stored is None:
+            return False
+        return hmac.compare_digest(submitted, stored)
 
     def update_user_count(self, league_id: int) -> None:
         with self.connection.cursor() as cursor:
