@@ -96,7 +96,7 @@ class AuthRepository(object):
         with self.connection.cursor() as cursor:
             sql = "SELECT name, email, uid " \
                   "FROM users JOIN user_memberships " \
-                  "ON users.id = user_memberships.id " \
+                  "ON users.id = user_memberships.user_id " \
                   "WHERE user_memberships.league_id=%s"
             cursor.execute(sql, (league_id,))
             return list(map(lambda c: User.from_db_object(c), cursor.fetchall()))
