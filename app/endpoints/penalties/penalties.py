@@ -1,3 +1,5 @@
+import json
+
 from flask import request
 from flask_restful import Resource, reqparse
 
@@ -65,8 +67,7 @@ class Penalties(Resource):
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
             return e.to_api_output()
-        self.logger.info(f"Input: {request.json}")
 
-        self.penalty_db.get_penalties(competition_code, league_id)
-
-        return self.utils.success_response()
+        penalties = self.penalty_db.get_penalties(competition_code, league_id)
+        external_penalties = [p.get_external_model() for p in penalties]
+        return self.utils.success_response(json.dumps(external_penalties))
