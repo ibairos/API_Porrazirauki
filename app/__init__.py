@@ -5,7 +5,6 @@ from flask import Flask, g, request
 from flask_cors import CORS
 
 from app.config import Config
-from app.utils.wsgi_middleware import RequestIDMiddleware
 
 app = Flask(__name__)
 CORS(app)
@@ -13,14 +12,20 @@ app.config.from_object(Config)
 cred = credentials.Certificate('auth.json')
 firebase_admin.initialize_app(cred)
 
-def generate_request_id():
+
+def generate_request_id() -> str:
     return str(uuid.uuid4())
 
+
 @app.before_request
-def set_request_id():
-    # Store the request ID in Flask's g object
+def set_request_id() -> None:
+    """Populate g.request_id from the incoming X-Request-ID header or a fresh UUID.
+
+    Runs inside the request context, so g is valid for the entire request
+    lifetime (unlike the previous WSGI middleware which set it inside a
+    short-lived app_context that was torn down before the request began).
+    """
     g.request_id = request.headers.get('X-Request-ID') or generate_request_id()
 
-app.wsgi_app = RequestIDMiddleware(app.wsgi_app, app)
 
-from app import endpoints
+from app import endpoints  # noqa: E402  (must come after app/config init)
