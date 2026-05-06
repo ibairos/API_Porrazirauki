@@ -1,3 +1,5 @@
+from typing import Optional
+
 import pymysql
 from firebase_admin import auth
 from firebase_admin.auth import InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, UserDisabledError, \
@@ -45,7 +47,7 @@ class AuthRepository(object):
             cursor.execute(sql, (uid,))
             self.connection.commit()
 
-    def get_uid(self, auth_token: str) -> str:
+    def get_uid(self, auth_token: str) -> Optional[str]:
         with self.connection.cursor() as cursor:
             sql = "SELECT uid " \
                   "FROM users " \
@@ -54,7 +56,7 @@ class AuthRepository(object):
             user_uid = cursor.fetchone()
             return user_uid["uid"] if user_uid is not None else None
 
-    def get_user_id(self, auth_token: str) -> int:
+    def get_user_id(self, auth_token: str) -> Optional[int]:
         with self.connection.cursor() as cursor:
             sql = "SELECT user_id FROM user_tokens WHERE user_token=%s"
             cursor.execute(sql, (auth_token,))
