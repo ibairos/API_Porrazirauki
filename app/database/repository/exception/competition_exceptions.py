@@ -1,43 +1,21 @@
-import json
-
-from flask import Response, make_response
+from .base import APIException
 
 
-class CompetitionExistsException(Exception):
-    def __init__(self):
-        self.status_code = 409
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Competition already exists"
-        }), self.status_code)
+class CompetitionExistsException(APIException):
+    status_code = 409
+    description = "Competition already exists"
 
 
-class CompetitionDoesNotExistException(Exception):
-    def __init__(self):
-        self.status_code = 400
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Competition does not exist"
-        }), self.status_code)
+class CompetitionDoesNotExistException(APIException):
+    status_code = 400
+    description = "Competition does not exist"
 
 
-class CompetitionNotStartedException(Exception):
-    def __init__(self):
-        self.status_code = 400
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Competition has not started!"
-        }), self.status_code)
+class CompetitionNotStartedException(APIException):
+    status_code = 400
+    description = "Competition has not started!"
 
 
-class CompetitionStartedException(Exception):
-    def __init__(self):
-        self.status_code = 400
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Competition has already started!"
-        }), self.status_code)
+class CompetitionStartedException(APIException):
+    status_code = 400
+    description = "Competition has already started!"

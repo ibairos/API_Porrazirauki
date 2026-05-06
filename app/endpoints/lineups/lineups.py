@@ -2,8 +2,6 @@ import json
 
 from flask import request
 from flask_restful import Resource, reqparse
-from app.database.repository.exception import UserForbiddenException, CompetitionDoesNotExistException, \
-    LeagueNotFoundException, UserNotInLeagueException
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
@@ -22,19 +20,9 @@ class Lineups(Resource):
 
     def get(self, competition_code: str, league_id: int, stage: int = None):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(uid, league_id)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except LeagueNotFoundException as e:
-            return e.to_api_output()
-        except UserNotInLeagueException as e:
-            return e.to_api_output()
-
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_competition_exists(competition_code)
+        self.utils.assert_user_in_league(uid, league_id)
         if stage is None:
             lineups = self.db.get_lineups(league_id, competition_code)
         else:
@@ -47,18 +35,9 @@ class Lineups(Resource):
 
     def put(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(uid, league_id)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except LeagueNotFoundException as e:
-            return e.to_api_output()
-        except UserNotInLeagueException as e:
-            return e.to_api_output()
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_competition_exists(competition_code)
+        self.utils.assert_user_in_league(uid, league_id)
         if not request.is_json:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")

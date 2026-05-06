@@ -1,8 +1,6 @@
 import json
 from flask_restful import Resource, reqparse
 from flask import request
-from app.database.repository.exception import UserForbiddenException, CompetitionDoesNotExistException, \
-    LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException
 from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.utils.logger import Logger
@@ -22,19 +20,9 @@ class Answers(Resource):
 
     def get(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_user_in_league(uid, league_id)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except LeagueNotFoundException as e:
-            return e.to_api_output()
-        except UserNotInLeagueException as e:
-            return e.to_api_output()
-
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_competition_exists(competition_code)
+        self.utils.assert_user_in_league(uid, league_id)
         questions = self.questions_db.get_questions_by_competition(competition_code)
         all_answers = self.db.get_all_answers(league_id, competition_code, questions)
 
@@ -47,19 +35,10 @@ class Answers(Resource):
 
     def put(self, competition_code: str, league_id: int):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_competition_exists(competition_code)
-            self.utils.assert_competition_not_started(competition_code)
-            self.utils.assert_user_in_league(uid, league_id)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except LeagueNotFoundException as e:
-            return e.to_api_output()
-        except UserNotInLeagueException as e:
-            return e.to_api_output()
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_competition_exists(competition_code)
+        self.utils.assert_competition_not_started(competition_code)
+        self.utils.assert_user_in_league(uid, league_id)
         if not request.is_json:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
@@ -71,18 +50,9 @@ class Answers(Resource):
 
     def post(self, competition_code: str):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_admin(uid)
-            self.utils.assert_competition_started(competition_code)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except UserNotAdminException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except CompetitionStartedException as e:
-            return e.to_api_output()
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_admin(uid)
+        self.utils.assert_competition_started(competition_code)
         if not request.is_json:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")

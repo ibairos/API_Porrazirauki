@@ -3,9 +3,6 @@ import json
 from flask import request
 from flask_restful import Resource, reqparse
 
-from app.database.repository.exception import UserForbiddenException, CompetitionDoesNotExistException, \
-    LeagueNotFoundException, UserNotInLeagueException, UserNotAdminException, CompetitionStartedException, \
-    RiderNotFoundException, TeamNotFoundException
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
@@ -23,22 +20,10 @@ class Riders(Resource):
 
     def get(self, competition_code: str = None, league_id: int = None):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-        except UserForbiddenException as e:
-            return e.to_api_output()
-
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         if competition_code and league_id:
-            try:
-                self.utils.assert_competition_exists(competition_code)
-                self.utils.assert_user_in_league(uid, league_id)
-            except CompetitionDoesNotExistException as e:
-                return e.to_api_output()
-            except LeagueNotFoundException as e:
-                return e.to_api_output()
-            except UserNotInLeagueException as e:
-                return e.to_api_output()
-
+            self.utils.assert_competition_exists(competition_code)
+            self.utils.assert_user_in_league(uid, league_id)
             riders = self.db.get_riders_by_competition_and_user(uid, competition_code, league_id)
         else:
             riders = self.db.get_all_riders()
@@ -48,29 +33,15 @@ class Riders(Resource):
 
     def put(self, competition_code: str):
         args = parser.parse_args()
-        try:
-            uid = self.utils.assert_logged_in(args.get('x-auth-token'))
-            self.utils.assert_admin(uid)
-            self.utils.assert_competition_not_started(competition_code)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-        except UserNotAdminException as e:
-            return e.to_api_output()
-        except CompetitionDoesNotExistException as e:
-            return e.to_api_output()
-        except CompetitionStartedException as e:
-            return e.to_api_output()
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_admin(uid)
+        self.utils.assert_competition_not_started(competition_code)
         if not request.is_json:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
-        try:
-            self.db.assert_rider_and_team_names_present(riders, competition_code)
-        except RiderNotFoundException as e:
-            return e.to_api_output()
-        except TeamNotFoundException as e:
-            return e.to_api_output()
+        self.db.assert_rider_and_team_names_present(riders, competition_code)
         self.db.add_riders(competition_code, riders)
 
         return self.utils.success_response()
