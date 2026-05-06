@@ -111,8 +111,12 @@ class AuthRepository(object):
         try:
             auth.verify_id_token(auth_token)
             return True
-        except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, CertificateFetchError, UserDisabledError) as e:
-            self.logger.error('Error verifying token:', e)
+        except CertificateFetchError as e:
+            # Transient Firebase connectivity issue — do NOT log the user out.
+            self.logger.error("Transient error verifying token (cert fetch): %s", e)
+            return False
+        except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, UserDisabledError) as e:
+            self.logger.error("Invalid/expired/revoked/disabled token: %s", e)
             self.remove_token(auth_token)
-            self.logger.info('Token removed from database')
+            self.logger.info("Token removed from database")
             return False
