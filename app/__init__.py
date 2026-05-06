@@ -1,4 +1,13 @@
+import os
 import uuid
+
+from dotenv import load_dotenv
+
+# Load .env BEFORE importing Config so that SECRET_KEY / DB_* / CORS_ORIGINS
+# env vars populated there are visible when Config is evaluated.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+load_dotenv(os.path.join(_REPO_ROOT, '.env'))
+
 import firebase_admin
 from firebase_admin import credentials
 from flask import Flask, g, request
@@ -7,9 +16,10 @@ from flask_cors import CORS
 from app.config import Config
 
 app = Flask(__name__)
-CORS(app)
 app.config.from_object(Config)
-cred = credentials.Certificate('auth.json')
+CORS(app)
+_firebase_cert = os.environ.get('FIREBASE_CERT') or os.path.join(_REPO_ROOT, 'auth.json')
+cred = credentials.Certificate(_firebase_cert)
 firebase_admin.initialize_app(cred)
 
 
