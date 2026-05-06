@@ -26,7 +26,7 @@ from typing import Optional
 
 import pymysql
 from dbutils.pooled_db import PooledDB
-from flask import current_app, g, has_app_context
+from flask import g, has_app_context
 
 
 _POOL: Optional[PooledDB] = None
@@ -71,10 +71,25 @@ def _open_request_connection():
     return g.db_connection
 
 
-def _close_request_connection(_exc=None):
-    """Return the request-scoped connection to the pool on teardown."""
+def _close_request_connection(exc=None):
+    """Return the request-scoped connection to the pool on teardown.
+
+    If the request ended with an unhandled exception we roll back first
+    so any uncommitted writes from earlier repositories don't leak onto
+    the next borrower of this pooled connection. Both the rollback and
+    the close are best-effort: a broken connection shouldn't prevent
+    request teardown from completing.
+    """
     connection = g.pop('db_connection', None)
-    if connection is not None:
+    if connection is None:
+        return
+    try:
+        if exc is not None:
+            try:
+                connection.rollback()
+            except Exception:  # noqa: BLE001 - best-effort cleanup
+                pass
+    finally:
         try:
             connection.close()
         except Exception:  # noqa: BLE001 - best-effort cleanup
