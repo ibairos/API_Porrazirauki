@@ -17,7 +17,17 @@ from app.config import Config
 
 app = Flask(__name__)
 app.config.from_object(Config)
-CORS(app)
+
+# Parse CORS_ORIGINS: '*' keeps today's permissive behavior, while a
+# comma-separated list restricts to exactly those origins. Whitespace is
+# stripped; empty entries are discarded.
+_cors_raw = app.config.get('CORS_ORIGINS') or '*'
+if _cors_raw.strip() == '*':
+    CORS(app)
+else:
+    _cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip()]
+    CORS(app, origins=_cors_origins)
+
 _firebase_cert = os.environ.get('FIREBASE_CERT') or os.path.join(_REPO_ROOT, 'auth.json')
 cred = credentials.Certificate(_firebase_cert)
 firebase_admin.initialize_app(cred)
