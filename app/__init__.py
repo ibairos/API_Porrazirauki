@@ -14,10 +14,12 @@ from flask import Flask, g, request
 from flask_cors import CORS
 
 from app.config import Config
+from app.database.db_adapter import register_teardown as _register_db_teardown
 from app.database.repository.exception import APIException
 
 app = Flask(__name__)
 app.config.from_object(Config)
+_register_db_teardown(app)
 
 
 @app.errorhandler(APIException)
