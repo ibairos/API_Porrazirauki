@@ -52,6 +52,8 @@ class Riders(Resource):
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_admin(uid)
             self.utils.assert_competition_not_started(competition_code)
+        except UserForbiddenException as e:
+            return e.to_api_output()
         except UserNotAdminException as e:
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:

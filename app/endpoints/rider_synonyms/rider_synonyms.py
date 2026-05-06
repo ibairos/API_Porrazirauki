@@ -1,7 +1,7 @@
 import json
 from flask_restful import Resource, reqparse
 from flask import request
-from app.database.repository.exception import UserNotAdminException
+from app.database.repository.exception import UserNotAdminException, UserForbiddenException
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
@@ -25,6 +25,8 @@ class RiderSynonyms(Resource):
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_admin(uid)
+        except UserForbiddenException as e:
+            return e.to_api_output()
         except UserNotAdminException as e:
             return e.to_api_output()
         if not request.is_json:
@@ -43,6 +45,8 @@ class RiderSynonyms(Resource):
         try:
             uid = self.utils.assert_logged_in(args.get('x-auth-token'))
             self.utils.assert_admin(uid)
+        except UserForbiddenException as e:
+            return e.to_api_output()
         except UserNotAdminException as e:
             return e.to_api_output()
         if not request.is_json:
