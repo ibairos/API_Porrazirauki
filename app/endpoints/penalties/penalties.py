@@ -41,7 +41,7 @@ class Penalties(Resource):
         return self.utils.success_response()
 
     def delete(self, competition_code: str, league_id: int, uid: str):
-        self.logger.info("Input: ", str(request))
+        self.logger.info("Input: %s", request)
         args = parser.parse_args()
         try:
             auth_uid = self.utils.assert_logged_in(args.get('x-auth-token'))
@@ -51,7 +51,6 @@ class Penalties(Resource):
             return e.to_api_output()
         except CompetitionDoesNotExistException as e:
             return e.to_api_output()
-    
 
         self.penalty_db.delete_penalty(competition_code, league_id, uid)
 
