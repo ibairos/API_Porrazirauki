@@ -126,3 +126,7 @@ error
 
 # Internal planning / working docs (not shipped)
 IMPLEMENTATION_PLAN.md
+
+# Override the global *.sql ignore for in-repo SQL we ship
+!create_tables.sql
+!migrations/*.sql
