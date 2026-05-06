@@ -1,6 +1,5 @@
 from app.database import DBAdapter
 from app.model import AllLineupsItem, Rider
-from functools import reduce
 
 
 class RidersPollRepository(object):
@@ -113,4 +112,4 @@ class RidersPollRepository(object):
 
     @staticmethod
     def calculate_user_points(lineups: list[Rider]) -> int:
-        return reduce((lambda x, y: x + y), list(map(lambda l: l.points, lineups)))
+        return sum(l.points for l in lineups)
