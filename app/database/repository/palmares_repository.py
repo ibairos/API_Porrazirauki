@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.standings_repository import StandingsRepository
-from app.model.palmares_item import PalmaresItem
+from app.model import PalmaresItem
 
 
 class PalmaresRepository(object):

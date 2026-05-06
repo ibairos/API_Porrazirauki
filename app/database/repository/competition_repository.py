@@ -2,7 +2,7 @@ import pymysql
 
 from app.database import DBAdapter
 from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
-from app.model.competition import Competition
+from app.model import Competition
 
 
 class CompetitionRepository(object):

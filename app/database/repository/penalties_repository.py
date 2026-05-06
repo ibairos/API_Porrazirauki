@@ -1,6 +1,6 @@
 from app.database import DBAdapter
 from app.database.repository.rider_repository import RiderRepository
-from app.model.penalty import Penalty
+from app.model import Penalty
 
 
 class PenaltyRepository(object):

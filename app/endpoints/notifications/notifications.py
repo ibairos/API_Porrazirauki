@@ -2,8 +2,8 @@ import json
 
 from flask_restful import Resource, reqparse
 
-from app.database.repository.exception import LeagueNotFoundException, UserNotInLeagueException
-from app.database.repository.exception.auth_exceptions import UserForbiddenException
+from app.database.repository.exception import LeagueNotFoundException, UserNotInLeagueException, \
+    UserForbiddenException
 from app.database.repository.notification_repository import NotificationRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 

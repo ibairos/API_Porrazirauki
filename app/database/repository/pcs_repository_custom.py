@@ -23,8 +23,7 @@ from app.common.pcs_constants import (
     STAGE_URL,
     TEAM_MANDATORY_FIELD,
 )
-from app.model import Competition
-from app.model.pcs_race_result import PCSRaceResult
+from app.model import Competition, PCSRaceResult
 from app.utils import scrape_race_result
 
 
