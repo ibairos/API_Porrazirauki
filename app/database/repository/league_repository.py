@@ -2,8 +2,7 @@ import hmac
 
 from app.database import DBAdapter
 from app.database.repository.exception import UserAlreadyInLeagueException, LeagueNotFoundException, \
-    LeagueAlreadyExistsException
-from app.database.repository.exception.league_exceptions import WrongPasswordException, MissingPasswordException
+    LeagueAlreadyExistsException, WrongPasswordException, MissingPasswordException
 from app.model import League
 
 

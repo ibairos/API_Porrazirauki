@@ -2,9 +2,7 @@ from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.league_repository import LeagueRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
-from app.model import Competition
-from app.model.notification import Notification
-from app.model.notification_code import NotificationCode
+from app.model import Competition, Notification, NotificationCode
 
 
 class NotificationRepository(object):

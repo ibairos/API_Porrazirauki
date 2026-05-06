@@ -4,10 +4,10 @@ from flask_restful import Resource, reqparse
 from flask import request
 
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
-from app.database.repository.exception.auth_exceptions import UserNotAdminException, UserForbiddenException
+from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException, \
+    UserNotAdminException, UserForbiddenException
 from app.endpoints.endpoint_utils import EndpointUtils
-from app.model.competition import Competition
+from app.model import Competition
 from app.utils.logger import Logger
 
 parser = reqparse.RequestParser()

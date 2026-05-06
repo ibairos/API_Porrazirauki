@@ -1,7 +1,7 @@
 from app.database import DBAdapter
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException
-from app.database.repository.exception.rider_exceptions import RiderInscriptionNotFoundException
+from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException, \
+    RiderInscriptionNotFoundException
 from app.database.repository.rider_name_repository import RiderNameRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository

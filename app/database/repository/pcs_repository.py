@@ -16,8 +16,7 @@ from app.common.pcs_constants import (
     STAGE_LEN,
     STAGE_TTT_LEN,
 )
-from app.model import Competition
-from app.model.pcs_race_result import PCSRaceResult
+from app.model import Competition, PCSRaceResult
 
 
 def _race_url(competition: Competition, stage: int) -> str:
