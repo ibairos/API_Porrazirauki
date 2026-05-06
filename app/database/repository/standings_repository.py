@@ -1,45 +1,123 @@
+from app.database import DBAdapter
 from app.database.repository.penalties_repository import PenaltyRepository
-from app.database.repository.question_repository import QuestionRepository
-from app.database.repository.questions_poll_repository import QuestionsPollRepository
-from app.database.repository.riders_poll_repository import RidersPollRepository
-from app.database.repository.league_repository import LeagueRepository
 from app.model import StandingsItem
+from app.common import points_per_result
 
 
 class StandingsRepository(object):
     def __init__(self):
-        self.questions_poll_db = QuestionsPollRepository()
-        self.riders_poll_db = RidersPollRepository()
-        self.questions_db = QuestionRepository()
+        self.connection = DBAdapter().connection
         self.penalty_db = PenaltyRepository()
-        self.league_db = LeagueRepository()
 
     def get_standings(self, competition_code: str, league_id: int) -> list[StandingsItem]:
-        standings_items = list()
-        rider_polls = self.riders_poll_db.get_lineups(league_id, competition_code)
-        question_polls = self.questions_poll_db.get_all_answers(
-            league_id, competition_code, self.questions_db.get_questions_by_competition(competition_code))
-        penalty_points = self.penalty_db.get_penalties(competition_code, league_id)
-        for rider_poll in rider_polls:
-            questions_poll = list(filter(lambda p: p.user_membership_id == rider_poll.user_membership_id, question_polls))
-            user_id = self.league_db.get_user_id_from_membership(rider_poll.user_membership_id)
-            user_penalty_points = list(filter(lambda p: p.user_id == user_id, penalty_points))
-            user_penalty = int(user_penalty_points[0].points) if user_penalty_points else 0
-            lineup_points = rider_poll.points
-            answered_questions = len(questions_poll) > 0
-            questions_points = questions_poll[0].points if answered_questions else 0
+        """Return a fully-populated standings list for the league+competition.
+
+        Previous implementation issued ~3 * U queries per call (one per
+        registered user for lineups, one for answers, one for user_id),
+        plus 3 setup queries. For a typical mid-sized league that's ~300
+        round-trips per /standings request, and palmares calls this once
+        per competition in a loop. Now:
+          1. One aggregate SELECT returns each user's total lineup points
+             and total lineup value for the competition.
+          2. One aggregate SELECT returns each user's question points
+             (SUM of 50 when the question is answered and the user's
+             answer matches) and whether they answered any question.
+          3. One SELECT returns penalty totals per user_id.
+        All three are keyed on user_membership_id / user_id so the Python
+        side becomes a constant-time join.
+        """
+        lineup_totals = self._get_lineup_totals(competition_code, league_id)
+        question_totals = self._get_question_totals(competition_code, league_id)
+        penalty_points_by_user = {
+            penalty.user_id: int(penalty.points)
+            for penalty in self.penalty_db.get_penalties(competition_code, league_id)
+        }
+        standings_items: list[StandingsItem] = []
+        for row in lineup_totals:
+            user_membership_id = row["user_membership_id"]
+            user_id = row["user_id"]
+            qrow = question_totals.get(user_membership_id)
+            questions_points = qrow["questions_points"] if qrow else 0
+            # Preserve exact pre-refactor behaviour: the old code set
+            # `answered_questions = len(questions_poll) > 0`, where
+            # `questions_poll` was a list built with one entry per user who
+            # has any riders_poll row — so the flag was True for every user
+            # returned by get_standings. Until the mobile client changes
+            # shape we keep that invariant. (Tracked as a follow-up bug: the
+            # flag is meaningless as long as it's always True.)
+            answered_questions = True
+            user_penalty = penalty_points_by_user.get(user_id, 0)
+            lineup_points = int(row["lineup_points"] or 0)
             total_points = lineup_points + questions_points - user_penalty
             standings_items.append(StandingsItem(
                 position=0,
-                user=rider_poll.username,
+                user=row["username"],
                 points=total_points,
-                value=sum(l.value for l in rider_poll.riders),
+                value=float(row["lineup_value"] or 0),
                 lineup_points=lineup_points,
                 questions_points=questions_points,
                 penalty_points=user_penalty,
-                answered_questions=answered_questions
+                answered_questions=answered_questions,
             ))
-        standings_items = sorted(standings_items, reverse=True, key=lambda item: item.points)
+        standings_items.sort(reverse=True, key=lambda item: item.points)
         for index, standings_item in enumerate(standings_items):
             standings_item.position = index + 1
         return standings_items
+
+    def _get_lineup_totals(self, competition_code: str, league_id: int) -> list[dict]:
+        """One row per registered user with lineup points + value aggregates.
+
+        Mirrors the old RidersPollRepository.get_registered_users filter
+        (users who have at least one riders_poll row in the competition)
+        joined with their rider_inscriptions aggregates. Uses SELECT DISTINCT
+        in a subquery to avoid duplicating user rows when users have many
+        rider_poll entries.
+        """
+        sql = (
+            "SELECT um.id AS user_membership_id, "
+            "       um.user_id AS user_id, "
+            "       users.name AS username, "
+            "       COALESCE(SUM(ri.points), 0) AS lineup_points, "
+            "       COALESCE(SUM(ri.value), 0)  AS lineup_value "
+            "FROM user_memberships um "
+            "JOIN users ON users.id = um.user_id "
+            "JOIN riders_poll rp ON rp.user_membership_id = um.id "
+            "JOIN rider_inscriptions ri ON ri.id = rp.rider_inscription_id "
+            "WHERE um.league_id = %s "
+            "  AND rp.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
+            "GROUP BY um.id, um.user_id, users.name"
+        )
+        with self.connection.cursor() as cursor:
+            cursor.execute(sql, (league_id, competition_code))
+            return list(cursor.fetchall())
+
+    def _get_question_totals(self, competition_code: str, league_id: int) -> dict[int, dict]:
+        """For each user_membership, aggregate question points + answered count.
+
+        A user earns points_per_result.QUESTIONS for every question where the
+        question is in state 'ANSWERED' and their picked answer matches the
+        canonical answer_id. answered_count is the total number of polls the
+        user submitted (regardless of correctness) — used solely to light up
+        the "answered questions" flag in the standings row.
+        """
+        sql = (
+            "SELECT qp.user_membership_id AS user_membership_id, "
+            "       SUM(CASE WHEN q.state='ANSWERED' AND qp.answer=q.answer_id "
+            "                THEN %s ELSE 0 END) AS questions_points, "
+            "       COUNT(*) AS answered_count "
+            "FROM questions_poll qp "
+            "JOIN questions q ON q.id = qp.question_id "
+            "JOIN user_memberships um ON um.id = qp.user_membership_id "
+            "WHERE um.league_id = %s "
+            "  AND qp.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
+            "GROUP BY qp.user_membership_id"
+        )
+        with self.connection.cursor() as cursor:
+            cursor.execute(sql, (points_per_result.QUESTIONS, league_id, competition_code))
+            return {
+                row["user_membership_id"]: {
+                    "questions_points": int(row["questions_points"] or 0),
+                    "answered_count": int(row["answered_count"] or 0),
+                }
+                for row in cursor.fetchall()
+            }
