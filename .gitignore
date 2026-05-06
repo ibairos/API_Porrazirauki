@@ -123,3 +123,6 @@ app/procyclingstats/
 # Gunicorn runtime logs
 access
 error
+
+# Internal planning / working docs (not shipped)
+IMPLEMENTATION_PLAN.md
