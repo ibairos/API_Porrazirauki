@@ -14,9 +14,22 @@ from flask import Flask, g, request
 from flask_cors import CORS
 
 from app.config import Config
+from app.database.repository.exception import APIException
 
 app = Flask(__name__)
 app.config.from_object(Config)
+
+
+@app.errorhandler(APIException)
+def _handle_api_exception(e: APIException):
+    """Render every domain-raised APIException as its JSON payload.
+
+    Replaces the per-endpoint ``try/except ... return e.to_api_output()``
+    chains. Any repository or helper can now ``raise`` a subclass of
+    ``APIException`` and have it translated to the correct HTTP response
+    without the endpoint being explicitly aware of every error type.
+    """
+    return e.to_api_output()
 
 # Parse CORS_ORIGINS: '*' keeps today's permissive behavior, while a
 # comma-separated list restricts to exactly those origins. Whitespace is

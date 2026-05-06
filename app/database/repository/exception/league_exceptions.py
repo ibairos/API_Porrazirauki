@@ -1,62 +1,31 @@
-import json
-
-from flask import Response, make_response
+from .base import APIException
 
 
-class UserAlreadyInLeagueException(Exception):
-    def __init__(self):
-        self.status_code = 409
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "User already in league"
-        }), self.status_code)
+class UserAlreadyInLeagueException(APIException):
+    status_code = 409
+    description = "User already in league"
 
 
-class UserNotInLeagueException(Exception):
-    def __init__(self):
-        self.status_code = 403
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "User not in league"
-        }), self.status_code)
+class UserNotInLeagueException(APIException):
+    status_code = 403
+    description = "User not in league"
 
 
-class LeagueNotFoundException(Exception):
-    def __init__(self):
-        self.status_code = 400
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "League does not exist"
-        }), self.status_code)
+class LeagueNotFoundException(APIException):
+    status_code = 400
+    description = "League does not exist"
 
 
-class LeagueAlreadyExistsException(Exception):
-    def __init__(self):
-        self.status_code = 409
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "League already exists"
-        }), self.status_code)
-
-class WrongPasswordException(Exception):
-    def __init__(self):
-        self.status_code = 401
-
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Wrong password"
-        }), self.status_code)
+class LeagueAlreadyExistsException(APIException):
+    status_code = 409
+    description = "League already exists"
 
 
-class MissingPasswordException(Exception):
-    def __init__(self):
-        self.status_code = 400
+class WrongPasswordException(APIException):
+    status_code = 401
+    description = "Wrong password"
 
-    def to_api_output(self) -> Response:
-        return make_response(json.dumps({
-            "description": "Password is required for private leagues"
-        }), self.status_code)
+
+class MissingPasswordException(APIException):
+    status_code = 400
+    description = "Password is required for private leagues"

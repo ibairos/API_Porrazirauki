@@ -4,7 +4,6 @@ from flask import request
 from flask_restful import Resource, reqparse
 
 from app.database.repository.auth_repository import AuthRepository
-from app.database.repository.exception import UserForbiddenException
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import User
 from app.utils.logger import Logger
@@ -25,11 +24,7 @@ class SignIn(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
         auth_token = args.get('x-auth-token')
-        try:
-            self.utils.assert_valid_auth_token(auth_token)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-
+        self.utils.assert_valid_auth_token(auth_token)
         user = User.from_external_model(request.json["user"])
         self.db.set_auth_token(user.uid, auth_token)
         self.db.update_user(user)

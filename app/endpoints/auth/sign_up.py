@@ -25,11 +25,7 @@ class SignUp(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
         auth_token = args.get('x-auth-token')
-        try:
-            self.utils.assert_valid_auth_token(auth_token)
-        except UserForbiddenException as e:
-            return e.to_api_output()
-
+        self.utils.assert_valid_auth_token(auth_token)
         user = User.from_external_model(request.json["user"])
         try:
             self.db.create_user(user, auth_token)
