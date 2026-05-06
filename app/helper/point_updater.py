@@ -1,4 +1,5 @@
 from app.database.repository.competition_repository import CompetitionRepository
+from app.database.repository.exception import RiderNotFoundException
 from app.database.repository.pcs_repository import PCSRepository
 from app.database.repository.pcs_repository_custom import PCSRepositoryCustom
 from app.database.repository.point_repository import PointRepository
@@ -95,7 +96,24 @@ class PointUpdater(object):
                 *final_teams_points, *final_first_basque_points]
 
     def get_points_for_results(self, results: list[PCSRaceResult], stage: int, points: list[int]) -> list[PointsItem]:
-        return list(map(lambda r: self.get_points_item(r, stage, points), results))
+        """Build PointsItem for each result, resolving rider ids in a single batch query.
+
+        Preserves BUG-001 semantics: if any rider name can't be resolved we
+        raise RiderNotFoundException so the caller aborts the scrape round
+        instead of silently dropping points.
+        """
+        if not results:
+            return []
+        name_to_id = self.riders_db.get_rider_ids_from_names([r.name for r in results])
+        items: list[PointsItem] = []
+        for result in results:
+            self.logger.info(result.get_external_model())
+            total_points: int = points[result.position - 1]
+            rider_id = name_to_id.get(result.name)
+            if rider_id is None:
+                raise RiderNotFoundException("Rider not found by name: {name}".format(name=result.name))
+            items.append(PointsItem(rider_id, stage, total_points))
+        return items
 
     def get_points_item(self, result: PCSRaceResult, stage: int, points: list[int]) -> PointsItem:
         self.logger.info(result.get_external_model())
@@ -109,8 +127,13 @@ class PointUpdater(object):
         return list(map(lambda rid: PointsItem(rid, 0, points_per_result.FINAL_TEAMS[0]), rider_ids))
 
     def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
+        if not results:
+            return []
+        name_to_id = self.riders_db.get_rider_ids_from_names([r.name for r in results])
         for result in results:
-            rider_id: int = self.riders_db.get_rider_id_from_name(result.name)
+            rider_id = name_to_id.get(result.name)
+            if rider_id is None:
+                raise RiderNotFoundException("Rider not found by name: {name}".format(name=result.name))
             rider: Rider = self.riders_db.get_rider_from_id(rider_id)
             if rider.country == "Basque Country":
                 return [PointsItem(rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
