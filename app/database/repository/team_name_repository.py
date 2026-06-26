@@ -14,14 +14,14 @@ class TeamNameRepository(object):
             sql = "INSERT INTO team_names (name) VALUES (%s)"
             cursor.execute(sql, (team_name,))
             self.connection.commit()
-            return self.connection.insert_id()
+            return cursor.lastrowid
 
     def create_team_name_synonym(self, team_name_id: int, synonym: str) -> int:
         with self.connection.cursor() as cursor:
             sql = "INSERT INTO team_name_synonyms (synonym, preferred_name_id) VALUES (%s, %s)"
             cursor.execute(sql, (synonym, team_name_id))
             self.connection.commit()
-            return self.connection.insert_id()
+            return cursor.lastrowid
 
     def add_team_synonyms(self, synonyms: list[TeamSynonym]):
         for synonym in synonyms:
