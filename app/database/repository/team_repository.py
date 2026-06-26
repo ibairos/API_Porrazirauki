@@ -88,7 +88,7 @@ class TeamRepository(object):
             sql = "INSERT INTO teams (team_name_id, link, img, year) VALUES (%s, %s, %s, %s)"
             cursor.execute(sql, (team_name_id, link, img, year))
             self.connection.commit()
-            return self.connection.insert_id()
+            return cursor.lastrowid
 
     def add_rider_membership(self, rider_id: int, team_id: int, competition_code: str) -> int:
         with self.connection.cursor() as cursor:

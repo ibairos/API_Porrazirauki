@@ -207,7 +207,7 @@ class RiderRepository(object):
             sql = "INSERT INTO riders (rider_name_id, country) VALUES (%s, NULL)"
             cursor.execute(sql, (rider_name_id,))
             self.connection.commit()
-            return self.connection.insert_id()
+            return cursor.lastrowid
 
     def get_missing_synonyms(self, riders: list[Rider]) -> list[RiderAndSynonyms]:
         rider_synonyms = list()
