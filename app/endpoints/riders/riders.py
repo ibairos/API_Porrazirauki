@@ -45,3 +45,16 @@ class Riders(Resource):
         self.db.add_riders(competition_code, riders)
 
         return self.utils.success_response()
+
+    def post(self):
+        args = parser.parse_args()
+        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        self.utils.assert_admin(uid)
+        if not request.is_json:
+            return self.utils.bad_request()
+        self.logger.info(f"Input: {request.json}")
+
+        riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
+        rider_ids = [self.db.create_rider_if_absent(rider) for rider in riders]
+
+        return self.utils.success_response(json.dumps({"riderIds": rider_ids}))

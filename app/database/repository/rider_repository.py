@@ -204,10 +204,16 @@ class RiderRepository(object):
     def create_rider(self, rider: Rider) -> int:
         rider_name_id = self.rider_name_db.create_rider_name(rider.name)
         with self.connection.cursor() as cursor:
-            sql = "INSERT INTO riders (rider_name_id, country) VALUES (%s, NULL)"
-            cursor.execute(sql, (rider_name_id,))
+            sql = "INSERT INTO riders (rider_name_id, country, img, link) VALUES (%s, %s, %s, %s)"
+            cursor.execute(sql, (rider_name_id, rider.country, rider.img, rider.link))
             self.connection.commit()
             return cursor.lastrowid
+
+    def create_rider_if_absent(self, rider: Rider) -> int:
+        try:
+            return self.get_rider_id_from_name(rider.name)
+        except RiderNotFoundException:
+            return self.create_rider(rider)
 
     def get_missing_synonyms(self, riders: list[Rider]) -> list[RiderAndSynonyms]:
         rider_synonyms = list()
