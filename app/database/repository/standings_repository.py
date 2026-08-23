@@ -45,6 +45,7 @@ class StandingsRepository(object):
             # populate it from the authoritative answered_count coming out of
             # _get_question_totals.
             answered_questions = bool(qrow and qrow["answered_count"] > 0)
+            complete_lineup = int(row["rider_count"] or 0) >= points_per_result.RIDERS_PER_LINEUP
 
             user_penalty = penalty_points_by_user.get(user_id, 0)
             lineup_points = int(row["lineup_points"] or 0)
@@ -58,6 +59,7 @@ class StandingsRepository(object):
                 questions_points=questions_points,
                 penalty_points=user_penalty,
                 answered_questions=answered_questions,
+                complete_lineup=complete_lineup,
             ))
         standings_items.sort(reverse=True, key=lambda item: item.points)
         for index, standings_item in enumerate(standings_items):
@@ -78,7 +80,8 @@ class StandingsRepository(object):
             "       um.user_id AS user_id, "
             "       users.name AS username, "
             "       COALESCE(SUM(ri.points), 0) AS lineup_points, "
-            "       COALESCE(SUM(ri.value), 0)  AS lineup_value "
+            "       COALESCE(SUM(ri.value), 0)  AS lineup_value, "
+            "       COUNT(rp.id) AS rider_count "
             "FROM user_memberships um "
             "JOIN users ON users.id = um.user_id "
             "JOIN riders_poll rp ON rp.user_membership_id = um.id "
