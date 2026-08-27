@@ -59,4 +59,16 @@ class EndpointUtils(object):
 
     @staticmethod
     def success_response(response="") -> Response:
-        return make_response(response, 200)
+        """200 with the JSON mimetype set, but only when there is a body.
+
+        Callers pass an already-serialized json.dumps string, which Flask would
+        otherwise label text/html — leaving clients like axios to hand back a
+        raw string instead of a parsed object. The empty-body guard matters:
+        many endpoints (PUT /rider_synonyms, PUT /riders/<code>, POST /points,
+        ...) return no body, and labelling an empty body application/json makes
+        res.json() throw client-side.
+        """
+        resp = make_response(response, 200)
+        if response != "":
+            resp.mimetype = "application/json"
+        return resp

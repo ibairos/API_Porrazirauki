@@ -1,4 +1,5 @@
 import json
+from typing import Optional
 
 from app.database import DBAdapter
 from pyjarowinkler import distance
@@ -9,6 +10,21 @@ from app.model import RiderSynonym
 class RiderNameRepository(object):
     def __init__(self):
         self.connection = DBAdapter().connection
+
+    def get_rider_name_id(self, rider_name: str) -> Optional[int]:
+        """Resolve a preferred name to its rider_names.id, or None.
+
+        Deliberately does NOT join riders, unlike
+        RiderRepository.get_rider_id_from_name. An orphan rider_names row (one
+        with no riders row) is invisible to that join, which would otherwise
+        cause a duplicate name insert — rider_names.name has no UNIQUE
+        constraint.
+        """
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id FROM rider_names WHERE name=%s"
+            cursor.execute(sql, (rider_name,))
+            result = cursor.fetchone()
+            return result["id"] if result is not None else None
 
     def create_rider_name(self, rider_name: str) -> int:
         with self.connection.cursor() as cursor:

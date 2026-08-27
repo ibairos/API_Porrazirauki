@@ -13,7 +13,7 @@ from app.endpoints.penalties.penalties import Penalties
 from app.endpoints.points import Points
 from app.endpoints.questions import Questions
 from app.endpoints.rider_synonyms import RiderSynonyms
-from app.endpoints.riders import Riders, RidersCountry
+from app.endpoints.riders import RiderEntities, Riders, RidersCountry
 from app.endpoints.standings import Standings
 from app.endpoints.stats import Stats
 from app.endpoints.team_synonyms import TeamSynonyms
@@ -26,6 +26,9 @@ api.add_resource(Memberships, "/memberships")
 api.add_resource(Riders, "/riders", "/riders/<string:competition_code>/<int:league_id>",
                  "/riders/<string:competition_code>")
 api.add_resource(RidersCountry, "/riders_country")
+# Not "/riders/all": the "/riders/<string:competition_code>" rule above would
+# match "all" as a competition code.
+api.add_resource(RiderEntities, "/rider_entities")
 api.add_resource(Lineups, "/lineups/<string:competition_code>/<int:league_id>",
                  "/lineups/<string:competition_code>/<int:league_id>/<int:stage>")
 api.add_resource(Points, "/points/<string:competition_code>", "/points/<string:competition_code>/<int:stage>")
