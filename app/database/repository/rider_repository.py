@@ -27,7 +27,8 @@ class RiderRepository(object):
 
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
+            sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
+                  "rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
@@ -46,7 +47,8 @@ class RiderRepository(object):
 
     def get_all_riders(self) -> list[Rider]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
+            sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
+                  "rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link " \
                   "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships " \
                   "ON (" \
@@ -55,6 +57,24 @@ class RiderRepository(object):
                   "  AND riders.id=rider_memberships.rider_id " \
                   "  AND rider_memberships.team_id=teams.id " \
                   ") " \
+                  "ORDER BY rider_id DESC"
+            cursor.execute(sql)
+            return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
+
+    def get_all_rider_entities(self) -> list[Rider]:
+        """Every rider entity, independent of competition membership.
+
+        get_all_riders INNER JOINs teams/rider_memberships, so a rider created
+        by POST /riders — which deliberately creates no membership — is
+        invisible there. Admin screens need to see those riders (and their
+        rider_name_id, to attach synonyms), so this query joins rider_names
+        only. team/value/points come back as None.
+        """
+        with self.connection.cursor() as cursor:
+            sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
+                  "rider_names.name as name, " \
+                  "riders.country as country, riders.img as img, riders.link as link " \
+                  "FROM riders JOIN rider_names ON riders.rider_name_id=rider_names.id " \
                   "ORDER BY rider_id DESC"
             cursor.execute(sql)
             return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
@@ -164,7 +184,8 @@ class RiderRepository(object):
 
     def get_rider_from_id(self, rider_id: int) -> Rider:
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
+            sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
+                  "rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal " \
@@ -202,8 +223,20 @@ class RiderRepository(object):
             return inscription_id["id"]
 
     def create_rider(self, rider: Rider) -> int:
-        rider_name_id = self.rider_name_db.create_rider_name(rider.name)
+        """Create the rider entity: a rider_names row (if needed) + a riders row.
+
+        Both INSERTs share one transaction and a single commit. The previous
+        version committed inside create_rider_name and again for the riders
+        INSERT, so a failure between the two left an orphan rider_names row —
+        which get_rider_id_from_name can never see, since it INNER JOINs
+        riders. An existing name row is reused rather than duplicated, because
+        rider_names.name carries no UNIQUE constraint.
+        """
         with self.connection.cursor() as cursor:
+            rider_name_id = self.rider_name_db.get_rider_name_id(rider.name)
+            if rider_name_id is None:
+                cursor.execute("INSERT INTO rider_names (name) VALUES (%s)", (rider.name,))
+                rider_name_id = cursor.lastrowid
             sql = "INSERT INTO riders (rider_name_id, country, img, link) VALUES (%s, %s, %s, %s)"
             cursor.execute(sql, (rider_name_id, rider.country, rider.img, rider.link))
             self.connection.commit()
