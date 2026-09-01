@@ -1,6 +1,6 @@
 import pymysql
 
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit
 from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
 from app.model import Competition
 
@@ -77,4 +77,20 @@ class CompetitionRepository(object):
                   "SET last_stage=%s " \
                   "WHERE code=%s"
             cursor.execute(sql, (stage, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
+
+    def lock_competition(self, competition_code: str) -> None:
+        """Take a row lock on the competition, serializing its points writes.
+
+        The lock is held until the enclosing ``transaction()`` commits or rolls
+        back. Without it two overlapping PUT /points calls can both clear and
+        then re-insert the same stage, leaving the points doubled.
+        """
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id " \
+                  "FROM competitions " \
+                  "WHERE code=%s " \
+                  "FOR UPDATE"
+            cursor.execute(sql, (competition_code,))
+            if cursor.fetchone() is None:
+                raise CompetitionDoesNotExistException

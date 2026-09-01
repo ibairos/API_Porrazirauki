@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException, \
     RiderInscriptionNotFoundException
@@ -319,7 +319,7 @@ class RiderRepository(object):
                 f"UPDATE rider_inscriptions SET ideal=TRUE WHERE id IN ({update_placeholders})",
                 tuple(inscription_ids),
             )
-            self.connection.commit()
+            db_commit(self.connection)
 
     def unset_ideal_riders(self, competition_code: str) -> None:
         with self.connection.cursor() as cursor:
@@ -328,4 +328,4 @@ class RiderRepository(object):
                   "SET rider_inscriptions.ideal=FALSE " \
                   "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (competition_code,))
-            self.connection.commit()
+            db_commit(self.connection)

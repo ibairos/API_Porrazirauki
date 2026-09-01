@@ -4,5 +4,6 @@ from .competition_exceptions import CompetitionExistsException, CompetitionDoesN
     CompetitionNotStartedException, CompetitionStartedException
 from .league_exceptions import LeagueNotFoundException, UserAlreadyInLeagueException, UserNotInLeagueException, \
     LeagueAlreadyExistsException, WrongPasswordException, MissingPasswordException
+from .pcs_exceptions import IncompleteResultsException
 from .team_exceptions import TeamNotFoundException, RiderMembershipNotFoundException
 from .rider_exceptions import RiderNotFoundException, RiderInscriptionNotFoundException
