@@ -1,4 +1,5 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit
+from app.database.repository.exception import RiderInscriptionNotFoundException
 from app.model import PointsItem
 
 
@@ -16,11 +17,12 @@ class PointRepository(object):
 
         Two-pass fix: one SELECT that maps all distinct rider_ids in the batch
         to their inscription id for this competition, then a single
-        executemany() INSERT over the resolved rows. Rider ids that can't be
-        resolved are skipped silently, matching the pre-refactor behaviour
-        (the subquery would have returned NULL and inserted a NULL
-        rider_inscription_id, but callers don't hand us unknown rider ids in
-        practice).
+        executemany() INSERT over the resolved rows.
+
+        A rider id with no inscription for this competition aborts the whole
+        batch with RiderInscriptionNotFoundException. Skipping it (as an
+        earlier version did) meant a scrape round could report success while
+        quietly dropping that rider's points.
         """
         if not points:
             return
@@ -39,17 +41,21 @@ class PointRepository(object):
             inscription_by_rider: dict[int, int] = {
                 row["rider_id"]: row["inscription_id"] for row in cursor.fetchall()
             }
+            unresolved = sorted(rider_ids - inscription_by_rider.keys())
+            if unresolved:
+                raise RiderInscriptionNotFoundException(
+                    "No inscription in competition {code} for rider ids: {ids}".format(
+                        code=competition_code,
+                        ids=", ".join(str(rider_id) for rider_id in unresolved)))
             rows = [
                 (inscription_by_rider[point_item.rider_id], point_item.stage, point_item.points)
                 for point_item in points
-                if point_item.rider_id in inscription_by_rider
             ]
-            if rows:
-                cursor.executemany(
-                    "INSERT INTO points (rider_inscription_id, stage, points) VALUES (%s, %s, %s)",
-                    rows,
-                )
-            self.connection.commit()
+            cursor.executemany(
+                "INSERT INTO points (rider_inscription_id, stage, points) VALUES (%s, %s, %s)",
+                rows,
+            )
+            db_commit(self.connection)
 
     def update_points(self, competition_code: str) -> None:
         """Recompute rider_inscriptions.points for every rider in the competition.
@@ -78,7 +84,7 @@ class PointRepository(object):
         )
         with self.connection.cursor() as cursor:
             cursor.execute(sql, (competition_code,))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def delete_points(self, competition_code: str, stage: int) -> None:
         with self.connection.cursor() as cursor:
@@ -92,4 +98,4 @@ class PointRepository(object):
                   ")" \
                   " AND stage=%s"
             cursor.execute(sql, (competition_code, stage))
-            self.connection.commit()
+            db_commit(self.connection)

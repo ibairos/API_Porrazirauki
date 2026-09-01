@@ -1,6 +1,7 @@
 from flask import request
 from flask_restful import Resource, reqparse
 
+from app.database import transaction
 from app.database.repository.point_repository import PointRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.helper import PointUpdater
@@ -26,11 +27,15 @@ class Points(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
-        is_ttt = bool(request.json["isTTT"])
-        use_alternate_source = bool(request.json["useAlternateSource"] if "useAlternateSource" in request.json else False)
+        is_ttt = bool(request.json.get("isTTT", False))
+        use_alternate_source = bool(request.json.get("useAlternateSource", False))
+        # Escape hatch for a classification that genuinely has fewer results
+        # than points slots (a short field, a stage with mass abandons). Off by
+        # default so an incomplete scrape fails the whole run.
+        allow_partial = bool(request.json.get("allowPartialResults", False))
 
-        self.updater.update(competition_code, stage, is_ttt, use_alternate_source)
-        self.updater.refresh(competition_code)
+        # update() owns the whole write, refresh included, in one transaction.
+        self.updater.update(competition_code, stage, is_ttt, use_alternate_source, allow_partial)
         return self.utils.success_response()
 
     def post(self, competition_code: str):
@@ -47,7 +52,10 @@ class Points(Resource):
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         self.utils.assert_admin(uid)
         self.utils.assert_competition_exists(competition_code)
-        self.points_db.delete_points(competition_code, stage)
-        self.updater.refresh(competition_code)
+        # One transaction: the stage's rows and the recomputed totals/ideal
+        # team move together, so a failure can't leave the two disagreeing.
+        with transaction():
+            self.points_db.delete_points(competition_code, stage)
+            self.updater.refresh(competition_code)
 
         return self.utils.success_response()

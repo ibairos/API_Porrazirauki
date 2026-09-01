@@ -129,6 +129,25 @@ MariaDB/Postgres syntax), which is why we use the procedure pattern.
   `RiderNotFoundException` so the scrape aborts rather than silently
   dropping points.
 
+- **Points writes are all-or-nothing.** The scraper reports upstream
+  trouble (404, timeout, rate limit, changed markup) as an empty row
+  list, so `PointUpdater.validate_results` checks every classification
+  before anything is written: each must cover its points slots exactly
+  once (positions a clean `1..N`, no gaps, duplicates or `999`
+  sentinels), or the run aborts with
+  `IncompleteResultsException` (502). The writes then run inside a
+  single `db_adapter.transaction()` — points, `rider_inscriptions.points`,
+  the ideal team and `competitions.last_stage` all land together or not
+  at all. Repositories inside such a block commit via
+  `db_adapter.commit(connection)`, which no-ops until the outermost
+  block exits; any method added to the block must do the same or it
+  will commit the partial transaction.
+
+- **Points writes are idempotent.** `PUT /points/<comp>/<stage>` takes a
+  `FOR UPDATE` lock on the competition row and clears that stage's
+  points before re-inserting, so retrying a failed run replaces the
+  stage instead of doubling it.
+
 - **Standings pipeline.** `/standings` and (by extension) `/palmares`
   are now powered by three aggregate queries regardless of league
   size, replacing the prior O(users × 3) round-trip pattern.
@@ -209,6 +228,23 @@ commits for the first time).
 3. **CORS** now defaults to `*` but will honor `CORS_ORIGINS` when
    set. An empty-list misconfiguration aborts startup instead of
    bricking every cross-origin call.
+4. **`PUT /points/<comp>/<stage>` is atomic and idempotent.** It either
+   applies everything (points, rider totals, ideal team, `last_stage`)
+   or nothing, and re-running a stage replaces its points instead of
+   adding to them. A previously "successful" run that quietly skipped a
+   classification (most often stage-GC or the final GC/teams blocks
+   after a PCS hiccup) now returns **502** naming the classification and
+   the row counts, with nothing written — retry it once PCS is healthy.
+   Two more cases that used to pass silently now also 502/400: a
+   duplicated or gapped position list, and a rider in the results with
+   no inscription in that competition.
+   `isTTT` is now optional in the body (defaults to `false`) instead of
+   raising a 500 when omitted, and `{"allowPartialResults": true}`
+   accepts a classification that is legitimately short (or skips one
+   that scraped nothing) for the rare stage where the strict check is
+   wrong. A run that scrapes *no* points at all always fails, even with
+   that flag, so it can never wipe a stage — use
+   `DELETE /points/<comp>/<stage>` for that.
 
 ### Rollback
 

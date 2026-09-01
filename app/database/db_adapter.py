@@ -18,10 +18,15 @@ the pool at the end of the request.
 Outside of a Flask request context (e.g., from a management script or unit
 test) the adapter falls back to a plain single-use PyMySQL connection, just
 like the original implementation.
+
+Repositories that participate in multi-statement units of work call
+``commit(self.connection)`` instead of ``connection.commit()`` so a caller
+can wrap them in :func:`transaction` and get all-or-nothing semantics.
 """
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from typing import Optional
 
 import pymysql
@@ -134,3 +139,56 @@ class DBAdapter(object):
         own lifecycle around it. New code should use ``DBAdapter().connection``.
         """
         return DBAdapter._unpooled_connection()
+
+
+def in_transaction() -> bool:
+    """True when an enclosing :func:`transaction` block owns the commit."""
+    return has_app_context() and g.get('db_transaction_depth', 0) > 0
+
+
+def commit(connection) -> None:
+    """Commit unless an enclosing :func:`transaction` block owns the commit."""
+    if in_transaction():
+        return
+    connection.commit()
+
+
+@contextmanager
+def transaction():
+    """Group every repository write in the block into one atomic unit.
+
+    Participating repositories call ``commit(self.connection)`` after each
+    statement; inside this block those calls no-op and the single commit
+    happens here on clean exit. Any exception rolls the whole block back.
+    Blocks nest: only the outermost one commits.
+
+    Every repository method called inside a block **must** commit through
+    ``commit()`` rather than ``connection.commit()``, otherwise it commits
+    the partial transaction and defeats the rollback.
+
+    Atomicity relies on the request-scoped pooled connection that all
+    repositories share, so this is only meaningful inside a Flask request.
+    Outside one (management scripts, tests) every repository opens its own
+    connection, so the block degrades to the historical per-statement
+    commits.
+    """
+    if not has_app_context():
+        yield None
+        return
+    connection = DBAdapter().connection
+    g.db_transaction_depth = g.get('db_transaction_depth', 0) + 1
+    try:
+        yield connection
+    except Exception:
+        # Reset rather than decrement: the whole block is being unwound, and
+        # any enclosing block will roll back again (a harmless no-op).
+        g.db_transaction_depth = 0
+        connection.rollback()
+        raise
+    g.db_transaction_depth -= 1
+    if g.db_transaction_depth == 0:
+        try:
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
