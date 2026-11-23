@@ -49,9 +49,21 @@ else:
             "or provide at least one origin.")
     CORS(app, origins=_cors_origins)
 
-_firebase_cert = os.environ.get('FIREBASE_CERT') or os.path.join(_REPO_ROOT, 'auth.json')
-cred = credentials.Certificate(_firebase_cert)
-firebase_admin.initialize_app(cred)
+def init_firebase() -> None:
+    """Initialize the default Firebase Admin app from the service-account file.
+
+    Called by the WSGI entry point (``pz.py``) rather than at import time, so
+    that importing any ``app.*`` module (tests, scripts, the gunicorn master
+    loading ``log_class``) doesn't read credentials or start Firebase.
+    Safe to call more than once.
+    """
+    try:
+        firebase_admin.get_app()
+        return
+    except ValueError:
+        pass
+    firebase_cert = os.environ.get('FIREBASE_CERT') or os.path.join(_REPO_ROOT, 'auth.json')
+    firebase_admin.initialize_app(credentials.Certificate(firebase_cert))
 
 
 def generate_request_id() -> str:
