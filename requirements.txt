@@ -1,4 +1,6 @@
 Flask==2.1.1
+# Flask 2.1 imports werkzeug.urls.url_quote, which Werkzeug 3.0 removed.
+Werkzeug>=2.0,<3.0
 Flask-RESTful>=0.3.9
 PyMySQL>=1.0.2
 DBUtils>=3.0.0
@@ -8,5 +10,7 @@ pyjarowinkler>=1.8
 gunicorn>=20.1.0
 firebase-admin>=5.4.0
 procyclingstats>=0.1.10
+# procyclingstats imports selectolax's Modest parser, removed in selectolax 1.0.
+selectolax<1.0
 scrapy>=2.5.0
 crochet>=2.0.0
