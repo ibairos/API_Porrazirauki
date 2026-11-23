@@ -38,7 +38,6 @@ def brute_force_best(riders, max_items, max_weight):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="extract_ideal_team can pick a rider who does not fit the budget")
 def test_never_picks_a_rider_that_does_not_fit():
     # Regression: the reconstruction used to take the second rider (who
     # doesn't fit and scores 0) because "take" and "skip" tied at 0, giving
@@ -48,7 +47,6 @@ def test_never_picks_a_rider_that_does_not_fit():
     assert team == [riders[0]]
 
 
-@pytest.mark.xfail(strict=True, reason="extract_ideal_team can pick a rider who does not fit the budget")
 def test_matches_brute_force_on_small_random_inputs():
     # 200 seeded cases: small enough to brute-force every subset, varied
     # enough to hit zero-point riders, tight budgets and small team caps.

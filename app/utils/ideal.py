@@ -40,7 +40,10 @@ def fetch_ideal_team(riders: list[Rider], no_of_items=176, max_items=12, max_wei
         if current_weight >= items[idx]:
             v1 = solve(idx + 1, current_weight - items[idx], items_left - 1) + values[idx]
         v2 = solve(idx + 1, current_weight, items_left)
-        if v1 >= v2:
+        # Only take the rider if they fit: when they don't, v1 is 0 and a
+        # zero-valued remainder would otherwise tie and pick them anyway,
+        # pushing the team over budget (and current_weight negative).
+        if current_weight >= items[idx] and v1 >= v2:
             picked_indices.append(idx)
             extract_ideal_team(idx + 1, current_weight - items[idx], items_left - 1)
             return
