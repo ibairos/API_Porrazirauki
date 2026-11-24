@@ -6,12 +6,15 @@ from crochet import setup, wait_for
 
 from app.utils.logger import Logger
 
-setup()  # Initialize crochet
 
 BASE_URL = 'https://www.procyclingstats.com/race/'
 logger = Logger(__name__)
 
 def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
+    # Start crochet's reactor thread on first use rather than at import, so
+    # importing this module (tests, the gunicorn master) starts no threads.
+    # setup() is idempotent and thread-safe.
+    setup()
     results = []
 
     # Connect to the item_scraped signal to collect results

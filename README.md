@@ -58,6 +58,21 @@ gunicorn -c gunicorn.conf.py pz:app
 Server binds to `0.0.0.0:5050` by default; put a reverse proxy
 (nginx/Caddy) in front for TLS.
 
+### Running tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite needs no database, network, Firebase credentials or `.env`. It
+covers the scoring path: the ideal-team knapsack (checked against brute
+force on random inputs), stage classification, result validation, and the
+guard that stops an empty scrape from wiping a stage. Repositories are
+replaced with autospec mocks, and any attempt to open a MySQL or network
+connection fails the test. CI runs it on Python 3.10 and 3.12 for every
+push and pull request (`.github/workflows/tests.yml`).
+
 ---
 
 ## Configuration
