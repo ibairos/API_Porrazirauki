@@ -107,9 +107,6 @@ venv.bak/
 .idea/
 auth.json
 
-# Migration
-.old/migration.md
-
 # VS Code
 .vscode/
 
@@ -117,7 +114,7 @@ auth.json
 bin/
 pyvenv.cfg
 
-# Submodule
+# Old procyclingstats submodule checkout (the package now comes from pip)
 app/procyclingstats/
 
 # Gunicorn runtime logs
@@ -130,3 +127,7 @@ IMPLEMENTATION_PLAN.md
 # Override the global *.sql ignore for in-repo SQL we ship
 !create_tables.sql
 !migrations/*.sql
+
+# TLS certificates (keep the folder, never the keys)
+.letsencrypt/*
+!.letsencrypt/.gitkeep

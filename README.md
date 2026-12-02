@@ -1,9 +1,58 @@
 # API_Porrazirauki
 
-Flask-RESTful backend for the Porrazirauki fantasy-cycling app. Serves
-league, standings, lineup, question, penalty and admin endpoints,
-backed by MySQL and Firebase Authentication. Scrapes result data from
-procyclingstats.com.
+The backend for [Porra Zirauki](https://porrazirauki.ddns.net), a
+fantasy-cycling prediction league. Before a stage race, players pick 12
+riders within a 150-million budget and answer prediction questions. This
+API stores lineups and leagues, scrapes stage results from
+procyclingstats.com, turns them into points and serves standings.
+
+- **Who uses it:** a group of friends and friends of friends. It has run every
+  season since 2019, with a few hundred registered players and 50–100 active
+  each season. It has never been advertised.
+- **Frontend:** [porrazirauki-react](https://github.com/ibairos/porrazirauki-react)
+  (React + TypeScript).
+- **Stack:** Python, Flask-RESTful, MySQL (PyMySQL + DBUtils pool), Firebase
+  Admin for auth, gunicorn behind nginx on a Raspberry Pi. pytest suite in CI.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    W[React app] -->|REST + x-auth-token| G[gunicorn / Flask-RESTful]
+    G --> R[Repositories]
+    R --> M[(MySQL)]
+    G -->|verify ID token at sign-in| F[Firebase Auth]
+    Admin[Admin: score a stage] -->|PUT /points/comp/stage| G
+    G --> U[PointUpdater]
+    U -->|scrape| P[procyclingstats.com]
+    U -->|validate, then one transaction| M
+```
+
+- `app/endpoints/`: one Flask-RESTful resource per area (leagues, lineups,
+  questions, points, standings, admin tools).
+- `app/database/repository/`: SQL access, one repository per table group,
+  sharing one pooled connection per request.
+- `app/helper/point_updater.py`: the scoring pipeline. It scrapes a stage,
+  validates every classification, then writes points, rider totals, the
+  ideal team and the competition's last stage in a single transaction.
+- `app/utils/ideal.py`: the "ideal team" (best possible lineup in hindsight),
+  a 0/1 knapsack with an extra cap on team size.
+
+## What's worth a look
+
+- **Scoring can't half-apply.** A flaky scrape comes back as an empty or
+  partial classification. The updater rejects anything that doesn't cover
+  every scoring position exactly once, so nothing is written and the admin
+  gets a 502 naming what was missing. Re-running a stage replaces its points
+  instead of doubling them (row lock plus delete-and-insert).
+- **Tests pin the scoring path.** The knapsack is checked against brute force
+  on random inputs, and the updater tests use autospec mocks with network and
+  MySQL blocked, so they run anywhere. Writing them surfaced a real bug: the
+  optimiser could pick a rider who didn't fit the remaining budget.
+- **Standings in three queries** regardless of league size, replacing an
+  O(users × 3) round-trip pattern.
+
+More detail is under [Architecture notes](#architecture-notes) below.
 
 ---
 
@@ -48,15 +97,15 @@ mysql -u<user> -p <db> < migrations/001_indexes.sql
 ### Run
 
 ```bash
-# Dev mode (single process, auto-reload via Flask-CLI)
-FLASK_ENV=development FLASK_APP=pz gunicorn -c gunicorn.conf.py pz:app
+# Dev mode: Flask's dev server with auto-reload, on http://127.0.0.1:5000
+FLASK_ENV=development FLASK_APP=pz flask run
 
 # Prod mode (gunicorn with the shipped config)
 gunicorn -c gunicorn.conf.py pz:app
 ```
 
-Server binds to `0.0.0.0:5050` by default; put a reverse proxy
-(nginx/Caddy) in front for TLS.
+gunicorn binds to `0.0.0.0:5050`; put a reverse proxy (nginx/Caddy) in
+front for TLS.
 
 ### Running tests
 
@@ -169,111 +218,11 @@ MariaDB/Postgres syntax), which is why we use the procedure pattern.
 
 ---
 
-## Pre-deployment checklist
+## Release notes
 
-Use this the first time you deploy (or after pulling these 43
-commits for the first time).
-
-### Code & config
-
-- [ ] `git pull` the latest `master`
-- [ ] `pip install -r requirements.txt` (new deps this cycle:
-      `DBUtils`, `crochet`; removed: `Flask-SSLify`, `supervisor`,
-      `selenium`, `pyvirtualdisplay`, `numpy`, `pandas`, `dill`,
-      `Deprecated`)
-- [ ] Populate `.env` with all required vars from `.env.example`
-- [ ] Set `SECRET_KEY` to a real random string in prod (≥ 32 bytes)
-- [ ] Set `CORS_ORIGINS` to the real frontend origin(s); keep `*`
-      only in dev
-- [ ] Verify `FIREBASE_CERT` points at a readable JSON file (or drop
-      `auth.json` at the repo root)
-- [ ] Confirm `FLASK_ENV` is **unset** in prod so the SECRET_KEY
-      fallback is disabled
-
-### Database
-
-- [ ] Back up the MySQL database before touching anything
-- [ ] Apply `migrations/001_indexes.sql` (new indexes for PERF-001,
-      -003, -004, -007, -008, -009)
-  ```bash
-  mysql -u<user> -p <db> < migrations/001_indexes.sql
-  ```
-- [ ] Verify the indexes landed:
-  ```sql
-  SELECT table_name, index_name
-  FROM information_schema.statistics
-  WHERE table_schema = DATABASE()
-    AND index_name LIKE 'idx_%'
-  ORDER BY table_name, index_name;
-  ```
-  You should see 16 `idx_*` rows.
-- [ ] Confirm MySQL `max_connections` is comfortably higher than the
-      gunicorn worker count × `maxconnections=20` (see
-      `app/database/db_adapter.py`). With 3 workers the cap is 60
-      concurrent connections per instance.
-
-### Runtime
-
-- [ ] Smoke-test `GET /standings/<comp>/<league>` on a representative
-      league; the response shape is unchanged but
-      `answered_questions` may now return `false` for users who have
-      not submitted any question answer (see "Behaviour changes" below).
-- [ ] Smoke-test `POST /leagues/memberships` with:
-  - a valid private-league password → `200 OK`
-  - a missing password → `400` with
-    `{"description": "Password is required for private leagues"}`
-  - a wrong password → `401` with `{"description": "Wrong password"}`
-- [ ] Hit `POST /points/<comp>/<stage>` for a completed stage and
-      confirm rider points are recomputed (no 500s from
-      `MySQL server has gone away` or connection exhaustion).
-- [ ] Tail the log:
-      `tail -f /var/log/gunicorn/*.log` — no unhandled
-      `TypeError` / `KeyError` from the recent bug fixes should
-      appear.
-
-### Behaviour changes to communicate to clients
-
-1. **`answered_questions` in standings** (`FIX-002`). Previously
-   always `true`; now `true` only when the user actually submitted at
-   least one question answer for that competition. Update mobile
-   client expectations accordingly.
-2. **Private league join errors** are now distinct:
-   - `400` for a missing password (new `MissingPasswordException`)
-   - `401` for a wrong password (`WrongPasswordException`)
-3. **CORS** now defaults to `*` but will honor `CORS_ORIGINS` when
-   set. An empty-list misconfiguration aborts startup instead of
-   bricking every cross-origin call.
-4. **`PUT /points/<comp>/<stage>` is atomic and idempotent.** It either
-   applies everything (points, rider totals, ideal team, `last_stage`)
-   or nothing, and re-running a stage replaces its points instead of
-   adding to them. A previously "successful" run that quietly skipped a
-   classification (most often stage-GC or the final GC/teams blocks
-   after a PCS hiccup) now returns **502** naming the classification and
-   the row counts, with nothing written — retry it once PCS is healthy.
-   Two more cases that used to pass silently now also 502/400: a
-   duplicated or gapped position list, and a rider in the results with
-   no inscription in that competition.
-   `isTTT` is now optional in the body (defaults to `false`) instead of
-   raising a 500 when omitted, and `{"allowPartialResults": true}`
-   accepts a classification that is legitimately short (or skips one
-   that scraped nothing) for the rare stage where the strict check is
-   wrong. A run that scrapes *no* points at all always fails, even with
-   that flag, so it can never wipe a stage — use
-   `DELETE /points/<comp>/<stage>` for that.
-
-### Rollback
-
-If anything goes wrong:
-
-1. `git reset --hard <previous_deploy_sha>` on the server
-2. `pip install -r requirements.txt` (reverts package set)
-3. The indexes introduced by `migrations/001_indexes.sql` are safe
-   to leave in place even on the old code path — they're additive.
-   If you really need to drop them:
-   ```sql
-   DROP INDEX idx_users_uid ON users;
-   -- ...for each of the 16 idx_* indexes
-   ```
+Upgrade notes for the November 2026 hardening release (checklist,
+behaviour changes and rollback) are in
+[`docs/UPGRADING-2026-11.md`](docs/UPGRADING-2026-11.md).
 
 ---
 
