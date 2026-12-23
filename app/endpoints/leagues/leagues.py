@@ -30,9 +30,9 @@ class Leagues(Resource):
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         if not request.is_json:
             return self.utils.bad_request()
-        self.logger.info(f"Input: {request.json}")
 
         league = League.from_external_model(request.json["league"])
+        self.logger.info("Creating league: %s", league.name)  # not the body, it has the league's password
         league_id = self.db.create_league(uid, league)
         league = self.db.get_league(league_id)
 

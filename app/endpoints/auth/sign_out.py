@@ -20,7 +20,6 @@ class SignOut(Resource):
         args = parser.parse_args()
         if not request.is_json:
             return self.utils.bad_request()
-        self.logger.info(f"Input: {request.json}")
         auth_token = args.get('x-auth-token')
         try:
             self.utils.assert_valid_auth_token(auth_token)

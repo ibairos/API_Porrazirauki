@@ -31,9 +31,9 @@ class Memberships(Resource):
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         if not request.is_json:
             return self.utils.bad_request()
-        self.logger.info(f"Input: {request.json}")
 
         league_id = request.json["league_id"]
+        self.logger.info("Joining league: %s", league_id)  # not the body, it has the league's password
         raw_password = request.json.get("password") or ""
         password = hashlib.sha256(raw_password.encode('utf-8')).hexdigest()
         self.db.create_membership(uid, league_id, password)

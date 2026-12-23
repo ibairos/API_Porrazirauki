@@ -10,7 +10,8 @@ from app import app
 from app.database.repository import auth_repository
 from app.endpoints import endpoint_utils
 from app.endpoints.answers import answers as answers_module
-from app.endpoints.auth import sign_in as sign_in_module, sign_up as sign_up_module
+from app.endpoints.auth import sign_in as sign_in_module, sign_out as sign_out_module, sign_up as sign_up_module
+from app.endpoints.leagues import leagues as leagues_module, memberships as memberships_module
 from app.endpoints.lineups import lineups as lineups_module
 from app.model import Answer, Competition, Question, QuestionState, Rider
 
@@ -180,6 +181,19 @@ def test_sign_in_opens_the_account_the_token_belongs_to(client, firebase, mocker
     assert db.update_user.call_args.args[0].uid == "me"
 
 
+def test_sign_in_registers_a_player_whose_sign_up_never_finished(client, firebase, mocker):
+    """Firebase says "new" only once, so without this they could never get in."""
+    db = mocker.patch.object(sign_in_module, "AuthRepository", autospec=True).return_value
+    db.user_exists.return_value = False
+
+    response = client.post("/auth/sign_in", json={"user": {"uid": "admin", "name": "Me"}}, headers=HEADERS)
+
+    assert response.status_code == 200
+    created, token = db.create_user.call_args.args
+    assert (created.uid, created.name, token) == ("me", "Me", "token")
+    db.set_auth_token.assert_not_called()  # would store a session that belongs to nobody
+
+
 def test_sign_up_creates_the_account_the_token_belongs_to(client, firebase, mocker):
     db = mocker.patch.object(sign_up_module, "AuthRepository", autospec=True).return_value
 
@@ -202,6 +216,27 @@ def test_sign_in_with_an_unverified_token_is_refused(client, firebase, mocker, e
 
     assert response.status_code == 403
     db.set_auth_token.assert_not_called()
+    db.create_user.assert_not_called()
+
+
+@pytest.mark.parametrize("method, url, module, repository, body", [
+    ("post", "/auth/sign_in", sign_in_module, "AuthRepository", {"user": {"name": "Me", "token": "s3cret"}}),
+    ("post", "/auth/sign_up", sign_up_module, "AuthRepository", {"user": {"name": "Me", "token": "s3cret"}}),
+    ("post", "/auth/sign_out", sign_out_module, "AuthRepository", {"token": "s3cret"}),
+    ("put", "/memberships", memberships_module, "LeagueRepository", {"league_id": 7, "password": "s3cret"}),
+    ("put", "/leagues", leagues_module, "LeagueRepository", {"league": {"name": "L", "password": "s3cret"}}),
+])
+def test_session_keys_and_league_passwords_stay_out_of_the_log(
+        client, firebase, mocker, caplog, method, url, module, repository, body):
+    db = mocker.patch.object(module, repository, autospec=True).return_value
+    if url == "/leagues":
+        db.get_league.return_value.get_external_model.return_value = {}
+    caplog.set_level("INFO")
+
+    response = getattr(client, method)(url, json=body, headers={"x-auth-token": "s3cret"})
+
+    assert response.status_code == 200
+    assert "s3cret" not in caplog.text
 
 
 def test_browsers_may_remember_that_they_can_call_the_api(client):
