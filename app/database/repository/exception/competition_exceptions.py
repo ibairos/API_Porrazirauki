@@ -19,3 +19,4 @@ class CompetitionNotStartedException(APIException):
 class CompetitionStartedException(APIException):
     status_code = 400
     description = "Competition has already started!"
+    code = "COMPETITION_STARTED"  # the web app tells players why their save was refused

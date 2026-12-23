@@ -5,6 +5,8 @@ which guarantees the presence of:
 
 * ``status_code``: the HTTP status the exception should translate to.
 * ``description``: the JSON-friendly message the client receives.
+* ``code``: optional, for errors a client needs to recognize. Clients must
+  match on this one, never on the description.
 * ``to_api_output``: a Flask ``Response`` builder.
 
 A single ``@app.errorhandler(APIException)`` registered in
@@ -13,6 +15,7 @@ JSON error response, which removes the need for repetitive
 ``try/except ... return e.to_api_output()`` chains inside endpoints.
 """
 import json
+from typing import Optional
 
 from flask import Response, make_response
 
@@ -27,6 +30,7 @@ class APIException(Exception):
 
     status_code: int = 500
     description: str = "Internal server error"
+    code: Optional[str] = None
 
     def __init__(self, message: str = None):
         super().__init__(message or self.description)
@@ -34,4 +38,7 @@ class APIException(Exception):
             self.description = message
 
     def to_api_output(self) -> Response:
-        return make_response(json.dumps({"description": self.description}), self.status_code)
+        body = {"description": self.description}
+        if self.code:
+            body["code"] = self.code
+        return make_response(json.dumps(body), self.status_code)

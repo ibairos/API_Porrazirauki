@@ -83,14 +83,19 @@ def test_a_full_lineup_worth_exactly_the_budget_is_saved(client, api):
 
 
 @pytest.mark.parametrize("state", ["STARTED", "FINISHED"])
-def test_a_lineup_is_rejected_once_the_race_has_started(client, api, state):
+@pytest.mark.parametrize("url, body", [
+    (LINEUP_URL, lineup_of(*range(1, 13))),
+    (ANSWERS_URL, answers_of((1, 10), (2, 21))),
+])
+def test_picks_are_rejected_once_the_race_has_started(client, api, state, url, body):
     api.set_state(state)
 
-    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13)), headers=HEADERS)
+    response = client.put(url, json=body, headers=HEADERS)
 
     assert response.status_code == 400
-    assert "already started" in response.get_json(force=True)["description"]
+    assert response.get_json(force=True)["code"] == "COMPETITION_STARTED"
     api.lineups.save_user_lineups.assert_not_called()
+    api.answers.save_user_answers.assert_not_called()
 
 
 @pytest.mark.parametrize("body, reason", [
