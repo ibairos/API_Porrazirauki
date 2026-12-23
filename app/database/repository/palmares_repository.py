@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.standings_repository import StandingsRepository
-from app.model import PalmaresItem
+from app.model import PalmaresItem, PalmaresResult
 
 
 class PalmaresRepository(object):
@@ -11,18 +11,28 @@ class PalmaresRepository(object):
         self.standings_db = StandingsRepository()
 
     def get_palmares(self, league_id: int) -> list[PalmaresItem]:
-        competitions = self.competitions_db.get_competitions()
-        standings_arrays = [self.standings_db.get_standings(c.code, league_id) for c in competitions]
+        """Total points of every player, and their result in each finished competition.
 
-        user_points = defaultdict(int)
+        A running competition adds to the points but isn't a result yet, so
+        nobody wins it before it ends.
+        """
+        # Keyed by name, not by user id: some players have two accounts (Google
+        # and password) and have played some competitions with each.
+        points: dict[str, int] = defaultdict(int)
+        results: dict[str, list[PalmaresResult]] = defaultdict(list)
 
-        for standings_array in standings_arrays:
-            for standings_item in standings_array:
-                user_points[standings_item.user] += standings_item.points
+        for competition in self.competitions_db.get_competitions():
+            standings = self.standings_db.get_standings(competition.code, league_id)
+            for item in standings:
+                points[item.user] += item.points
+                if competition.state == "FINISHED":
+                    # Unlike in the standings, players with the same points
+                    # share the position: a tie at the top has two winners.
+                    position = 1 + sum(other.points > item.points for other in standings)
+                    results[item.user].append(PalmaresResult(competition.code, position, item.points))
 
-        result_with_position = [
-            PalmaresItem(idx + 1, user, points)
-            for idx, (user, points) in enumerate(sorted(user_points.items(), key=lambda x: x[1], reverse=True))
+        ranking = sorted(points.items(), key=lambda user_and_points: user_and_points[1], reverse=True)
+        return [
+            PalmaresItem(index + 1, user, user_points, results[user])
+            for index, (user, user_points) in enumerate(ranking)
         ]
-
-        return result_with_position

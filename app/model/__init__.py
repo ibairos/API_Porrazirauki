@@ -21,6 +21,6 @@ from .team_synonym import TeamSynonym
 from .rider_and_synonyms import RiderAndSynonyms
 from .team_and_synonyms import TeamAndSynonyms
 from .penalty import Penalty
-from .palmares_item import PalmaresItem
+from .palmares_item import PalmaresItem, PalmaresResult
 from .notification_code import NotificationCode
 from .notification import Notification

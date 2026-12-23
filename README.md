@@ -231,6 +231,9 @@ MariaDB/Postgres syntax), which is why we use the procedure pattern.
 - **Standings pipeline.** `/standings` and (by extension) `/palmares`
   are now powered by three aggregate queries regardless of league
   size, replacing the prior O(users × 3) round-trip pattern.
+  `/palmares` also returns every player's position in each finished
+  competition. Players with the same points share it, so a tie at the top
+  has two winners.
 
 ---
 
