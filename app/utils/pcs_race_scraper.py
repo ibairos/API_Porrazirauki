@@ -178,6 +178,9 @@ def scrape_race_result(url: str, mandatoryField='Rider', isTTT=False):
             'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             'LOG_LEVEL': 'ERROR',
             'DOWNLOAD_DELAY': 1,  # Add delay between requests
+            # Use the reactor that crochet started. Since 2.13 Scrapy asks for
+            # an asyncio one by default and refuses to run on any other.
+            'TWISTED_REACTOR': None,
         })
         
         dispatcher.connect(collect_items, signal=signals.item_scraped)

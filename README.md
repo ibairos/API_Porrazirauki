@@ -58,8 +58,7 @@ More detail is under [Architecture notes](#architecture-notes) below.
 
 ## Requirements
 
-- Python **3.10+** (the codebase uses `list[...]`, `dict[...]`, and
-  PEP-604 generics natively)
+- Python **3.9+** (the codebase uses `list[...]` and `dict[...]` natively)
 - MySQL **5.7+** or **8.0+** (the index migration uses
   `information_schema.statistics` which is present in both)
 - A Firebase Admin service-account JSON (for auth token verification)
@@ -121,8 +120,10 @@ guard that stops an empty scrape from wiping a stage. It also covers what
 players may submit and see, and whose account a sign-in opens, through the
 real Flask routes. Repositories are
 replaced with autospec mocks, and any attempt to open a MySQL or network
-connection fails the test. CI runs it on Python 3.10 and 3.12 for every
-push and pull request (`.github/workflows/tests.yml`).
+connection fails the test. The scraper is the exception: it runs for real
+against a small page on localhost, so a Scrapy release that can't start it
+fails here and not on race day. CI runs the suite on Python 3.9 and 3.12 for
+every push and pull request (`.github/workflows/tests.yml`).
 
 ---
 

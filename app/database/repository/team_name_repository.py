@@ -57,6 +57,7 @@ class TeamNameRepository(object):
     def calculate_team_synonyms(self, name: str, competition_year: int) -> list[TeamSynonym]:
         team_synonyms: dict[str, TeamSynonym] = self.get_new_team_names(competition_year)
         for key, team_synonym in team_synonyms.items():
-            team_synonym.distance = distance.get_jaro_distance(name, key, winkler=True, scaling=0.01)
+            # Called "distance", but it is a similarity: 1 is the same name.
+            team_synonym.distance = distance.get_jaro_winkler_similarity(name, key, scaling=0.01)
         ordered_synonyms = sorted(team_synonyms.values(), key=lambda s: s.distance, reverse=True)
         return ordered_synonyms[0:25]
