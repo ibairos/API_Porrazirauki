@@ -117,7 +117,9 @@ pytest
 The suite needs no database, network, Firebase credentials or `.env`. It
 covers the scoring path: the ideal-team knapsack (checked against brute
 force on random inputs), stage classification, result validation, and the
-guard that stops an empty scrape from wiping a stage. Repositories are
+guard that stops an empty scrape from wiping a stage. It also covers what
+players may submit and see, and whose account a sign-in opens, through the
+real Flask routes. Repositories are
 replaced with autospec mocks, and any attempt to open a MySQL or network
 connection fails the test. CI runs it on Python 3.10 and 3.12 for every
 push and pull request (`.github/workflows/tests.yml`).
@@ -185,7 +187,21 @@ MariaDB/Postgres syntax), which is why we use the procedure pattern.
   `app.database.repository.exception.APIException` raised anywhere in
   the stack is translated to a JSON error response by the
   `@app.errorhandler(APIException)` registered in `app/__init__.py`;
-  endpoints do not need per-error try/except chains.
+  endpoints do not need per-error try/except chains. `PorraApi` in
+  `app/endpoints/__init__.py` is what lets them through: plain
+  Flask-RESTful answers 500 to exceptions it doesn't know, except in
+  debug mode.
+
+- **Identity comes from the token.** Sign-in and sign-up use the uid in
+  the verified Firebase token and ignore the one in the request body.
+
+- **Game rules are enforced here, not only in the web app.** Lineups and
+  answers can only be saved before the start, and other players' picks
+  can only be read after it. `app/helper/poll_validator.py` checks that a
+  lineup has 12 different riders from the competition within budget, and
+  that answers have one valid pick per question. A save replaces the
+  previous picks in one transaction, behind a lock on the user's
+  membership.
 
 - **Point scraping.** `PointUpdater` funnels PCS results through
   batch rider-name resolution (`get_rider_ids_from_names`) before

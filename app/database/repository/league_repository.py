@@ -52,6 +52,22 @@ class LeagueRepository(object):
             cursor.execute(sql, (uid, league_id))
             return cursor.fetchone()["id"]
 
+    def lock_user_membership(self, uid: str, league_id: int) -> None:
+        """Take a row lock on the membership, serializing that user's saves.
+
+        The lock is held until the enclosing ``transaction()`` ends. Without
+        it, two overlapping saves can both clear the old picks before either
+        inserts, leaving the user with both sets.
+        """
+        with self.connection.cursor() as cursor:
+            sql = "SELECT id " \
+                  "FROM user_memberships " \
+                  "WHERE " \
+                  "  user_id IN (SELECT id FROM users WHERE uid=%s)" \
+                  "  AND league_id=%s " \
+                  "FOR UPDATE"
+            cursor.execute(sql, (uid, league_id))
+
     def get_user_id_from_membership(self, user_membership: int) -> int:
         with self.connection.cursor() as cursor:
             sql = "SELECT user_id " \

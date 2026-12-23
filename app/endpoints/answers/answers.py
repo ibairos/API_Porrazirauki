@@ -5,6 +5,7 @@ from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.utils.logger import Logger
 from app.endpoints.endpoint_utils import EndpointUtils
+from app.helper.poll_validator import validate_answers
 from app.model import UserAnswer
 
 parser = reqparse.RequestParser()
@@ -22,6 +23,8 @@ class Answers(Resource):
         args = parser.parse_args()
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         self.utils.assert_competition_exists(competition_code)
+        # Until the start, rivals could still copy what they see here.
+        self.utils.assert_competition_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         questions = self.questions_db.get_questions_by_competition(competition_code)
         all_answers = self.db.get_all_answers(league_id, competition_code, questions)
@@ -44,6 +47,7 @@ class Answers(Resource):
         self.logger.info(f"Input: {request.json}")
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
+        validate_answers(user_answers, self.questions_db.get_questions_by_competition(competition_code))
         self.db.save_user_answers(uid, league_id, competition_code, user_answers)
 
         return self.utils.success_response()

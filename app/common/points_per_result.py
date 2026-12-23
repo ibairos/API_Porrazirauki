@@ -18,3 +18,8 @@ QUESTIONS: int = 50
 # Competition model instead of bumping the constant in place.
 RIDERS_PER_LINEUP: int = 12
 
+# A lineup may cost up to 150 million; the 0.05 absorbs rounding in the
+# stored values. Keep equal to MAX_BUDGET in the web app (src/common/const.ts),
+# or players will see lineups their page allows rejected on save.
+MAX_LINEUP_VALUE: float = 150.05
+

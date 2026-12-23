@@ -1,0 +1,54 @@
+"""Game rules for what a player may submit before a competition starts.
+
+The web app enforces most of these too, but only by disabling its save
+buttons, so a stale tab or a hand-made request gets past it. Values and
+options always come from the database: the ones in the request are whatever
+the client chose to send.
+"""
+from __future__ import annotations
+
+from app.common import points_per_result
+from app.database.repository.exception import InvalidAnswersException, InvalidLineupException
+from app.model import Question, Rider, UserAnswer
+
+
+def validate_lineup(selected: list[Rider], available: list[Rider]) -> None:
+    """Raise unless ``selected`` is a full, affordable team from ``available``.
+
+    ``available`` is every rider inscribed in the competition, with the values
+    stored for it.
+    """
+    values = {rider.rider_id: rider.value or 0 for rider in available}
+    rider_ids = [rider.rider_id for rider in selected]
+
+    # The type check comes first: ids are raw JSON, and a list or an object
+    # would blow up the dict lookup instead of being rejected.
+    if not all(isinstance(rider_id, int) and rider_id in values for rider_id in rider_ids):
+        raise InvalidLineupException("Lineup contains riders that are not in this competition")
+    if len(set(rider_ids)) != len(rider_ids):
+        raise InvalidLineupException("Lineup contains the same rider more than once")
+    if len(rider_ids) != points_per_result.RIDERS_PER_LINEUP:
+        raise InvalidLineupException(
+            f"Lineup must have {points_per_result.RIDERS_PER_LINEUP} riders, got {len(rider_ids)}")
+    total = round(sum(values[rider_id] for rider_id in rider_ids), 2)
+    if total > points_per_result.MAX_LINEUP_VALUE:
+        raise InvalidLineupException(f"Lineup is over budget: {total}")
+
+
+def validate_answers(answers: list[UserAnswer], questions: list[Question]) -> None:
+    """Raise unless every answer is a valid, single pick for its question.
+
+    Standings add up points per saved row, so a repeated question would score
+    more than once, and a question from another competition would score here
+    as well as there.
+    """
+    options = {question.question_id: {answer.answer_id for answer in question.answers} for question in questions}
+    question_ids = [answer.question_id for answer in answers]
+
+    if not all(isinstance(question_id, int) and question_id in options for question_id in question_ids):
+        raise InvalidAnswersException("Answers contain questions that are not in this competition")
+    if len(set(question_ids)) != len(question_ids):
+        raise InvalidAnswersException("Answers contain the same question more than once")
+    if not all(isinstance(answer.answer_id, int) and answer.answer_id in options[answer.question_id]
+               for answer in answers):
+        raise InvalidAnswersException("Answers contain an option that does not belong to its question")

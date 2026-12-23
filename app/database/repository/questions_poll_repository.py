@@ -1,4 +1,5 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit, transaction
+from app.database.repository.league_repository import LeagueRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import AllAnswersItem, UserAnswer, Question, QuestionState
 from app.common import points_per_result
@@ -8,6 +9,7 @@ class QuestionsPollRepository(object):
     def __init__(self):
         self.connection = DBAdapter().connection
         self.riders_poll_db = RidersPollRepository()
+        self.league_db = LeagueRepository()
 
     def get_all_answers(self, league_id: int, competition_code: str, questions: list[Question]) -> list[AllAnswersItem]:
         registered_users = self.riders_poll_db.get_registered_users(league_id, competition_code)
@@ -29,8 +31,10 @@ class QuestionsPollRepository(object):
             return list(map(lambda ua: UserAnswer.from_db_object(ua), cursor.fetchall()))
 
     def save_user_answers(self, uid: str, league_id: int, competition_code: str, user_answers: list[UserAnswer]):
-        self.clear_user_answers(uid, league_id, competition_code)
-        with self.connection.cursor() as cursor:
+        """Replace the user's answers; if anything fails, the previous ones stay."""
+        with transaction(), self.connection.cursor() as cursor:
+            self.league_db.lock_user_membership(uid, league_id)
+            self.clear_user_answers(uid, league_id, competition_code)
             for user_answer in user_answers:
                 sql = "INSERT INTO questions_poll (" \
                       "  user_membership_id, " \
@@ -44,7 +48,7 @@ class QuestionsPollRepository(object):
                       "  %s" \
                       ")"
                 cursor.execute(sql, (uid, league_id, user_answer.question_id, competition_code, user_answer.answer_id))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def clear_user_answers(self, uid: str, league_id: int, competition_code: str):
         with self.connection.cursor() as cursor:
@@ -53,7 +57,7 @@ class QuestionsPollRepository(object):
                   "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE uid=%s) AND league_id=%s) " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (uid, league_id, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def select_answers(self, competition_code: str, selected_answers: list[UserAnswer]):
         with self.connection.cursor() as cursor:

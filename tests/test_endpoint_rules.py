@@ -1,0 +1,199 @@
+"""What players may submit and see, and whose account a sign-in opens.
+
+Requests go through the real Flask routes. Repositories are replaced with
+autospec mocks, so each test can assert that a rejected request never
+reached a write method.
+"""
+import pytest
+
+from app import app
+from app.database.repository import auth_repository
+from app.endpoints import endpoint_utils
+from app.endpoints.answers import answers as answers_module
+from app.endpoints.auth import sign_in as sign_in_module, sign_up as sign_up_module
+from app.endpoints.lineups import lineups as lineups_module
+from app.model import Answer, Competition, Question, QuestionState, Rider
+
+HEADERS = {"x-auth-token": "token"}
+LINEUP_URL = "/lineups/tour/7"
+ANSWERS_URL = "/answers/tour/7"
+
+
+@pytest.fixture
+def client():
+    return app.test_client()
+
+
+@pytest.fixture
+def api(mocker):
+    """Mocked repositories: player "me" is signed in, in league 7, before the start.
+
+    The race has riders 1-13 at 12.5 each (12 of them cost exactly 150) and
+    rider 99 at 12.6 (which makes any lineup go over budget).
+    """
+    class Api:
+        auth = mocker.patch.object(endpoint_utils, "AuthRepository", autospec=True).return_value
+        competitions = mocker.patch.object(endpoint_utils, "CompetitionRepository", autospec=True).return_value
+        leagues = mocker.patch.object(endpoint_utils, "LeagueRepository", autospec=True).return_value
+        riders = mocker.patch.object(lineups_module, "RiderRepository", autospec=True).return_value
+        lineups = mocker.patch.object(lineups_module, "RidersPollRepository", autospec=True).return_value
+        questions = mocker.patch.object(answers_module, "QuestionRepository", autospec=True).return_value
+        answers = mocker.patch.object(answers_module, "QuestionsPollRepository", autospec=True).return_value
+
+        def set_state(self, state):
+            self.competitions.get_competition.return_value = Competition("Tour", 2026, state, "tour", 21, "TDF", "")
+
+    api = Api()
+    api.set_state("NOT_STARTED")
+    api.auth.get_uid.return_value = "me"
+    api.leagues.user_in_league.return_value = True
+    api.riders.get_riders_by_competition.return_value = \
+        [make_rider(i, 12.5) for i in range(1, 14)] + [make_rider(99, 12.6)]
+    api.questions.get_questions_by_competition.return_value = [
+        Question(1, QuestionState.NOT_ANSWERED, "Winner?", [Answer(10, "A"), Answer(11, "B")], None),
+        Question(2, QuestionState.NOT_ANSWERED, "Sprinter?", [Answer(20, "C"), Answer(21, "D")], None),
+    ]
+    api.lineups.get_lineups.return_value = []
+    api.lineups.get_lineups_by_stage.return_value = []
+    api.answers.get_all_answers.return_value = []
+    return api
+
+
+def make_rider(rider_id, value):
+    return Rider(rider_id, f"Rider {rider_id}", "Team", value, 0, -1, "", "", "")
+
+
+def lineup_of(*rider_ids, **extra):
+    return {"riders": [{"riderId": rider_id, **extra} for rider_id in rider_ids]}
+
+
+def answers_of(*pairs):
+    return {"answers": [{"questionId": question, "answerId": answer} for question, answer in pairs]}
+
+
+# ---- PUT /lineups ---------------------------------------------------------
+
+def test_a_full_lineup_worth_exactly_the_budget_is_saved(client, api):
+    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13)), headers=HEADERS)
+
+    assert response.status_code == 200
+    uid, code, league_id, riders = api.lineups.save_user_lineups.call_args.args
+    assert (uid, code, league_id) == ("me", "tour", 7)
+    assert [rider.rider_id for rider in riders] == list(range(1, 13))
+
+
+@pytest.mark.parametrize("state", ["STARTED", "FINISHED"])
+def test_a_lineup_is_rejected_once_the_race_has_started(client, api, state):
+    api.set_state(state)
+
+    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13)), headers=HEADERS)
+
+    assert response.status_code == 400
+    assert "already started" in response.get_json(force=True)["description"]
+    api.lineups.save_user_lineups.assert_not_called()
+
+
+@pytest.mark.parametrize("body, reason", [
+    (lineup_of(), "must have 12"),
+    (lineup_of(*range(1, 12)), "must have 12"),
+    (lineup_of(*range(1, 14)), "must have 12"),
+    (lineup_of(*range(1, 12), 1), "more than once"),
+    (lineup_of(*range(1, 12), 500), "not in this competition"),
+    (lineup_of(*range(1, 12), None), "not in this competition"),
+    (lineup_of(*range(1, 12), [1]), "not in this competition"),
+    (lineup_of(*range(1, 12), 99), "over budget"),
+    # The value the client claims must not matter.
+    (lineup_of(*range(1, 12), 99, value=0.1), "over budget"),
+])
+def test_a_lineup_that_breaks_the_rules_is_rejected(client, api, body, reason):
+    response = client.put(LINEUP_URL, json=body, headers=HEADERS)
+
+    assert response.status_code == 400
+    assert reason in response.get_json(force=True)["description"]
+    api.lineups.save_user_lineups.assert_not_called()
+
+
+# ---- PUT /answers ---------------------------------------------------------
+
+@pytest.mark.parametrize("pairs", [[(1, 10), (2, 21)], [(1, 10)]])
+def test_valid_answers_are_saved(client, api, pairs):
+    response = client.put(ANSWERS_URL, json=answers_of(*pairs), headers=HEADERS)
+
+    assert response.status_code == 200
+    saved = api.answers.save_user_answers.call_args.args[3]
+    assert [(answer.question_id, answer.answer_id) for answer in saved] == pairs
+
+
+@pytest.mark.parametrize("body, reason", [
+    (answers_of((1, 10), (1, 10)), "more than once"),        # the same hit, scored twice
+    (answers_of((1, 10), (1, 11)), "more than once"),        # every option, so one must hit
+    (answers_of((1, 10), (3, 30)), "not in this competition"),
+    (answers_of((1, 20)), "does not belong"),
+    (answers_of((1, None)), "does not belong"),
+])
+def test_answers_that_break_the_rules_are_rejected(client, api, body, reason):
+    response = client.put(ANSWERS_URL, json=body, headers=HEADERS)
+
+    assert response.status_code == 400
+    assert reason in response.get_json(force=True)["description"]
+    api.answers.save_user_answers.assert_not_called()
+
+
+# ---- seeing everyone's picks ----------------------------------------------
+
+@pytest.mark.parametrize("url", [LINEUP_URL, LINEUP_URL + "/3", ANSWERS_URL])
+def test_picks_are_private_until_the_race_starts(client, api, url):
+    assert client.get(url, headers=HEADERS).status_code == 400
+    api.lineups.get_lineups.assert_not_called()
+    api.lineups.get_lineups_by_stage.assert_not_called()
+    api.answers.get_all_answers.assert_not_called()
+
+    api.set_state("STARTED")
+    assert client.get(url, headers=HEADERS).status_code == 200
+
+
+# ---- sign-in and sign-up ---------------------------------------------------
+
+@pytest.fixture
+def firebase(mocker):
+    """The real AuthRepository.verify_auth_token, for a token issued to "me"."""
+    mocker.patch.object(auth_repository, "DBAdapter")
+    mocker.patch.object(endpoint_utils, "CompetitionRepository", autospec=True)
+    mocker.patch.object(endpoint_utils, "LeagueRepository", autospec=True)
+    return mocker.patch.object(auth_repository.auth, "verify_id_token", return_value={"uid": "me"})
+
+
+@pytest.mark.parametrize("claimed_uid", ["me", "admin", None])
+def test_sign_in_opens_the_account_the_token_belongs_to(client, firebase, mocker, claimed_uid):
+    db = mocker.patch.object(sign_in_module, "AuthRepository", autospec=True).return_value
+
+    response = client.post("/auth/sign_in", json={"user": {"uid": claimed_uid, "name": "Me"}}, headers=HEADERS)
+
+    assert response.status_code == 200
+    assert response.get_json()["uid"] == "me"
+    db.set_auth_token.assert_called_once_with("me", "token")
+    assert db.update_user.call_args.args[0].uid == "me"
+
+
+def test_sign_up_creates_the_account_the_token_belongs_to(client, firebase, mocker):
+    db = mocker.patch.object(sign_up_module, "AuthRepository", autospec=True).return_value
+
+    response = client.post("/auth/sign_up", json={"user": {"uid": "admin", "name": "Me"}}, headers=HEADERS)
+
+    assert response.status_code == 200
+    assert response.get_json()["uid"] == "me"
+    assert db.create_user.call_args.args[0].uid == "me"
+
+
+@pytest.mark.parametrize("error", [
+    auth_repository.InvalidIdTokenError("bad"),
+    auth_repository.CertificateFetchError("Firebase unreachable", cause=None),
+])
+def test_sign_in_with_an_unverified_token_is_refused(client, firebase, mocker, error):
+    db = mocker.patch.object(sign_in_module, "AuthRepository", autospec=True).return_value
+    firebase.side_effect = error
+
+    response = client.post("/auth/sign_in", json={"user": {"uid": "me"}}, headers=HEADERS)
+
+    assert response.status_code == 403
+    db.set_auth_token.assert_not_called()

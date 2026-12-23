@@ -1,10 +1,12 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit, transaction
+from app.database.repository.league_repository import LeagueRepository
 from app.model import AllLineupsItem, Rider
 
 
 class RidersPollRepository(object):
     def __init__(self):
         self.connection = DBAdapter().connection
+        self.league_db = LeagueRepository()
 
     def get_lineups(self, league_id: int, competition_code: str) -> list[AllLineupsItem]:
         registered_users = self.get_registered_users(league_id, competition_code)
@@ -36,8 +38,10 @@ class RidersPollRepository(object):
         return all_lineups
 
     def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider]) -> None:
-        self.clear_user_lineups(uid, league_id, competition_code)
-        with self.connection.cursor() as cursor:
+        """Replace the user's lineup; if anything fails, the previous one stays."""
+        with transaction(), self.connection.cursor() as cursor:
+            self.league_db.lock_user_membership(uid, league_id)
+            self.clear_user_lineups(uid, league_id, competition_code)
             for rider in riders:
                 sql = "INSERT INTO riders_poll " \
                       "(" \
@@ -59,7 +63,7 @@ class RidersPollRepository(object):
                       "  )" \
                       ")"
                 cursor.execute(sql, (uid, league_id, competition_code, rider.rider_id, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def fetch_user_lineups(self, user_membership_id: int, competition_code: str) -> list[Rider]:
         with self.connection.cursor() as cursor:
@@ -102,7 +106,7 @@ class RidersPollRepository(object):
                   "  user_membership_id IN (SELECT id FROM user_memberships WHERE user_id=(SELECT id FROM users WHERE uid=%s) AND league_id=%s) " \
                   "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (uid, league_id, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def delete_rider_inscription_polls(self, rider_inscription_id: int) -> None:
         with self.connection.cursor() as cursor:

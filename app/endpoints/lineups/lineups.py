@@ -2,9 +2,11 @@ import json
 
 from flask import request
 from flask_restful import Resource, reqparse
+from app.database.repository.rider_repository import RiderRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
+from app.helper.poll_validator import validate_lineup
 from app.model import Rider
 from app.utils.logger import Logger
 
@@ -15,6 +17,7 @@ parser.add_argument('x-auth-token', location='headers')
 class Lineups(Resource):
     def __init__(self):
         self.db = RidersPollRepository()
+        self.riders_db = RiderRepository()
         self.utils = EndpointUtils()
         self.logger = Logger(__name__)
 
@@ -22,6 +25,8 @@ class Lineups(Resource):
         args = parser.parse_args()
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         self.utils.assert_competition_exists(competition_code)
+        # Until the start, rivals could still copy what they see here.
+        self.utils.assert_competition_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         if stage is None:
             lineups = self.db.get_lineups(league_id, competition_code)
@@ -37,12 +42,14 @@ class Lineups(Resource):
         args = parser.parse_args()
         uid = self.utils.assert_logged_in(args.get('x-auth-token'))
         self.utils.assert_competition_exists(competition_code)
+        self.utils.assert_competition_not_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         if not request.is_json:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
+        validate_lineup(riders, self.riders_db.get_riders_by_competition(competition_code))
         self.db.save_user_lineups(uid, competition_code, league_id, riders)
 
         return self.utils.success_response()
