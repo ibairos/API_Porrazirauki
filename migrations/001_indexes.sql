@@ -31,7 +31,9 @@ END //
 DELIMITER ;
 
 CALL pz_add_index('users',                 'idx_users_uid',                       'uid');
-CALL pz_add_index('user_tokens',           'idx_user_tokens_token',               'user_token');
+-- Prefix only: the whole column (1500 utf8mb4 characters) is over InnoDB's
+-- 3072-byte key limit, and that error would stop the script right here.
+CALL pz_add_index('user_tokens',           'idx_user_tokens_token',               'user_token(768)');
 CALL pz_add_index('rider_names',           'idx_rider_names_name',                'name');
 CALL pz_add_index('team_names',            'idx_team_names_name',                 'name');
 CALL pz_add_index('rider_memberships',     'idx_rider_memberships_comp_rider',    'competition_id, rider_id');
