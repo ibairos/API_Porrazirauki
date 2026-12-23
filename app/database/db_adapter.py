@@ -176,6 +176,12 @@ def transaction():
         yield None
         return
     connection = DBAdapter().connection
+    if not in_transaction():
+        # Tells the pool a unit of work is open. Otherwise it answers a failed
+        # statement by retrying it on a new connection, which is outside this
+        # unit: earlier statements are lost, later ones get committed, and the
+        # retry can hang on locks this very request holds.
+        connection.begin()
     g.db_transaction_depth = g.get('db_transaction_depth', 0) + 1
     try:
         yield connection
