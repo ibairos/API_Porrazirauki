@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from app.database import DBAdapter, commit as db_commit, transaction
 from app.database.repository.league_repository import LeagueRepository
 from app.model import AllLineupsItem, Rider
@@ -9,33 +11,34 @@ class RidersPollRepository(object):
         self.league_db = LeagueRepository()
 
     def get_lineups(self, league_id: int, competition_code: str) -> list[AllLineupsItem]:
-        registered_users = self.get_registered_users(league_id, competition_code)
-        all_lineups = list()
-        for registered_user in registered_users:
-            user_lineups = self.fetch_user_lineups(registered_user["user_membership_id"], competition_code)
-            points = self.calculate_user_points(user_lineups)
-            all_lineups.append(AllLineupsItem(registered_user["user_membership_id"], registered_user["username"], user_lineups, points))
-        return all_lineups
-
-    def get_registered_users(self, league_id: int, competition_code: str) -> list[dict]:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT DISTINCT users.name as username, user_memberships.id as user_membership_id " \
-                  "FROM users JOIN user_memberships JOIN riders_poll " \
-                  "ON (users.id=user_memberships.user_id AND user_memberships.id=riders_poll.user_membership_id) " \
-                  "WHERE " \
-                  "  user_memberships.league_id=%s " \
-                  "  AND user_memberships.id IN (SELECT user_membership_id FROM riders_poll WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s))"
-            cursor.execute(sql, (league_id, competition_code))
-            return cursor.fetchall()
+        return self._all_lineups(league_id, competition_code, self._fetch_league_lineups(league_id, competition_code))
 
     def get_lineups_by_stage(self, league_id: int, competition_code: str, stage: int) -> list[AllLineupsItem]:
-        registered_users = self.get_registered_users(league_id, competition_code)
-        all_lineups = list()
-        for registered_user in registered_users:
-            user_lineups = self.fetch_user_lineups_by_stage(registered_user["user_membership_id"], competition_code, stage)
-            points = self.calculate_user_points(user_lineups)
-            all_lineups.append(AllLineupsItem(registered_user["user_membership_id"], registered_user["username"], user_lineups, points))
-        return all_lineups
+        lineups = self._fetch_league_lineups(league_id, competition_code)
+        stage_points = self._fetch_stage_points(competition_code, stage)
+        for riders in lineups.values():
+            for rider in riders:
+                rider.points = stage_points.get(rider.inscription_id, 0)
+        return self._all_lineups(league_id, competition_code, lineups)
+
+    def _all_lineups(self, league_id: int, competition_code: str, lineups: dict[int, list[Rider]]) -> list[AllLineupsItem]:
+        return [
+            AllLineupsItem(user["user_membership_id"], user["username"], lineups[user["user_membership_id"]],
+                           self.calculate_user_points(lineups[user["user_membership_id"]]))
+            for user in self.get_registered_users(league_id, competition_code)
+        ]
+
+    def get_registered_users(self, league_id: int, competition_code: str) -> list[dict]:
+        """The players of the league with a lineup in the competition."""
+        with self.connection.cursor() as cursor:
+            sql = "SELECT users.name as username, user_memberships.id as user_membership_id " \
+                  "FROM users JOIN user_memberships ON users.id=user_memberships.user_id " \
+                  "WHERE " \
+                  "  user_memberships.league_id=%s " \
+                  "  AND user_memberships.id IN (SELECT user_membership_id FROM riders_poll WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s)) " \
+                  "ORDER BY user_memberships.id"
+            cursor.execute(sql, (league_id, competition_code))
+            return cursor.fetchall()
 
     def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider]) -> None:
         """Replace the user's lineup; if anything fails, the previous one stays."""
@@ -66,8 +69,23 @@ class RidersPollRepository(object):
             db_commit(self.connection)
 
     def fetch_user_lineups(self, user_membership_id: int, competition_code: str) -> list[Rider]:
+        return self._fetch_lineups(competition_code, "riders_poll.user_membership_id=%s", user_membership_id)[
+            user_membership_id]
+
+    def _fetch_league_lineups(self, league_id: int, competition_code: str) -> dict[int, list[Rider]]:
+        """Everyone's riders in one query: one per player adds up on the Raspberry Pi."""
+        players = "riders_poll.user_membership_id IN (SELECT id FROM user_memberships WHERE league_id=%s)"
+        return self._fetch_lineups(competition_code, players, league_id)
+
+    def _fetch_lineups(self, competition_code: str, players: str, players_id: int) -> dict[int, list[Rider]]:
+        """The riders of each user_membership_id, the most expensive first.
+
+        ``players`` is the SQL condition that picks whose, with one %s for
+        ``players_id``.
+        """
+        lineups: dict[int, list[Rider]] = defaultdict(list)
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
+            sql = "SELECT riders_poll.user_membership_id as user_membership_id, riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
                   "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id " \
@@ -82,22 +100,28 @@ class RidersPollRepository(object):
                   ") " \
                   "WHERE " \
                   "  rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
-                  "  AND riders_poll.user_membership_id=%s " \
-                  "ORDER BY rider_inscriptions.value DESC"
-            cursor.execute(sql, (competition_code, user_membership_id))
-            return list(map(lambda c: Rider.from_db_object(c), cursor.fetchall()))
+                  "  AND " + players + " " \
+                  "ORDER BY rider_inscriptions.value DESC, riders_poll.id"
+            cursor.execute(sql, (competition_code, players_id))
+            for row in cursor.fetchall():
+                lineups[row["user_membership_id"]].append(Rider.from_db_object(row))
+        return lineups
 
-    def fetch_user_lineups_by_stage(self, user_membership_id: int, competition_code: str, stage: int) -> list[Rider]:
-        user_lineups = self.fetch_user_lineups(user_membership_id, competition_code)
-        for rider in user_lineups:
-            rider.points = self.fetch_rider_points_by_stage(rider.inscription_id, stage)
-        return user_lineups
-
-    def fetch_rider_points_by_stage(self, rider_inscription_id: int, stage: int) -> int:
+    def _fetch_stage_points(self, competition_code: str, stage: int) -> dict[int, int]:
+        """Points in one stage by rider_inscription_id. Riders without any are left out."""
         with self.connection.cursor() as cursor:
-            sql = "SELECT points FROM points WHERE rider_inscription_id=%s AND stage=%s"
-            cursor.execute(sql, (rider_inscription_id, stage))
-            return sum(list(map(lambda p: p["points"], cursor.fetchall())))
+            sql = "SELECT points.rider_inscription_id as inscription_id, SUM(points.points) as points " \
+                  "FROM points JOIN rider_inscriptions JOIN rider_memberships " \
+                  "ON (" \
+                  "  points.rider_inscription_id=rider_inscriptions.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
+                  ") " \
+                  "WHERE " \
+                  "  points.stage=%s " \
+                  "  AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "GROUP BY points.rider_inscription_id"
+            cursor.execute(sql, (stage, competition_code))
+            return {row["inscription_id"]: int(row["points"]) for row in cursor.fetchall()}
 
     def clear_user_lineups(self, uid: str, league_id: int, competition_code: str) -> None:
         with self.connection.cursor() as cursor:

@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from app.database import DBAdapter, commit as db_commit, transaction
 from app.database.repository.league_repository import LeagueRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
@@ -12,14 +14,26 @@ class QuestionsPollRepository(object):
         self.league_db = LeagueRepository()
 
     def get_all_answers(self, league_id: int, competition_code: str, questions: list[Question]) -> list[AllAnswersItem]:
-        registered_users = self.riders_poll_db.get_registered_users(league_id, competition_code)
-        all_lineups = list()
-        for registered_user in registered_users:
-            user_answers = self.fetch_user_answers(registered_user["user_membership_id"], competition_code)
-            points = self.calculate_user_points(user_answers, questions)
-            all_lineups.append(
-                AllAnswersItem(registered_user["user_membership_id"], registered_user["username"], user_answers, points))
-        return all_lineups
+        answers = self._fetch_league_answers(league_id, competition_code)
+        return [
+            AllAnswersItem(user["user_membership_id"], user["username"], answers[user["user_membership_id"]],
+                           self.calculate_user_points(answers[user["user_membership_id"]], questions))
+            for user in self.riders_poll_db.get_registered_users(league_id, competition_code)
+        ]
+
+    def _fetch_league_answers(self, league_id: int, competition_code: str) -> dict[int, list[UserAnswer]]:
+        """Everyone's answers by user_membership_id, in one query."""
+        answers: dict[int, list[UserAnswer]] = defaultdict(list)
+        with self.connection.cursor() as cursor:
+            sql = "SELECT user_membership_id, question_id, answer as answer_id FROM questions_poll " \
+                  "WHERE " \
+                  "  user_membership_id IN (SELECT id FROM user_memberships WHERE league_id=%s) " \
+                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "ORDER BY id"
+            cursor.execute(sql, (league_id, competition_code))
+            for row in cursor.fetchall():
+                answers[row["user_membership_id"]].append(UserAnswer.from_db_object(row))
+        return answers
 
     def fetch_user_answers(self, user_membership_id: int, competition_code: str) -> list[UserAnswer]:
         with self.connection.cursor() as cursor:

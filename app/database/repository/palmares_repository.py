@@ -21,8 +21,9 @@ class PalmaresRepository(object):
         points: dict[str, int] = defaultdict(int)
         results: dict[str, list[PalmaresResult]] = defaultdict(list)
 
+        all_standings = self.standings_db.get_all_standings(league_id)
         for competition in self.competitions_db.get_competitions():
-            standings = self.standings_db.get_standings(competition.code, league_id)
+            standings = all_standings.get(competition.code, [])
             for item in standings:
                 points[item.user] += item.points
                 if competition.state == "FINISHED":
@@ -31,7 +32,7 @@ class PalmaresRepository(object):
                     position = 1 + sum(other.points > item.points for other in standings)
                     results[item.user].append(PalmaresResult(competition.code, position, item.points))
 
-        ranking = sorted(points.items(), key=lambda user_and_points: user_and_points[1], reverse=True)
+        ranking = sorted(points.items(), key=lambda user_and_points: (-user_and_points[1], user_and_points[0] or ""))
         return [
             PalmaresItem(index + 1, user, user_points, results[user])
             for index, (user, user_points) in enumerate(ranking)

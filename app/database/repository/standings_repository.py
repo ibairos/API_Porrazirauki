@@ -1,82 +1,67 @@
+from collections import defaultdict
+from typing import Optional
+
 from app.database import DBAdapter
-from app.database.repository.penalties_repository import PenaltyRepository
 from app.model import StandingsItem
 from app.common import points_per_result
 
 
 class StandingsRepository(object):
+    """Standings from three aggregate queries, however many players or competitions.
+
+    1. Each player's lineup points, value and number of riders.
+    2. Each player's question points, and how many questions they answered.
+    3. Each player's penalties.
+
+    Every query groups by competition too, so the Palmarés gets all of them at
+    once instead of asking again for each one.
+    """
+
     def __init__(self):
         self.connection = DBAdapter().connection
-        self.penalty_db = PenaltyRepository()
 
     def get_standings(self, competition_code: str, league_id: int) -> list[StandingsItem]:
-        """Return a fully-populated standings list for the league+competition.
+        # Not looked up by code: MySQL ignores case and a Python dict doesn't.
+        return next(iter(self._get_standings(league_id, competition_code).values()), [])
 
-        Previous implementation issued ~3 * U queries per call (one per
-        registered user for lineups, one for answers, one for user_id),
-        plus 3 setup queries. For a typical mid-sized league that's ~300
-        round-trips per /standings request, and palmares calls this once
-        per competition in a loop. Now:
-          1. One aggregate SELECT returns each user's total lineup points
-             and total lineup value for the competition.
-          2. One aggregate SELECT returns each user's question points
-             (SUM of 50 when the question is answered and the user's
-             answer matches) and whether they answered any question.
-          3. One SELECT returns penalty totals per user_id.
-        All three are keyed on user_membership_id / user_id so the Python
-        side becomes a constant-time join.
-        """
-        lineup_totals = self._get_lineup_totals(competition_code, league_id)
-        question_totals = self._get_question_totals(competition_code, league_id)
-        penalty_points_by_user = {
-            penalty.user_id: int(penalty.points)
-            for penalty in self.penalty_db.get_penalties(competition_code, league_id)
-        }
-        standings_items: list[StandingsItem] = []
-        for row in lineup_totals:
-            user_membership_id = row["user_membership_id"]
-            user_id = row["user_id"]
-            qrow = question_totals.get(user_membership_id)
-            questions_points = qrow["questions_points"] if qrow else 0
-            # The pre-refactor code always set this flag to True because it
-            # was derived from a list that happened to be populated for every
-            # user with a riders_poll row. The flag's name clearly means
-            # "did this user submit at least one question answer?", so we now
-            # populate it from the authoritative answered_count coming out of
-            # _get_question_totals.
-            answered_questions = bool(qrow and qrow["answered_count"] > 0)
-            complete_lineup = int(row["rider_count"] or 0) >= points_per_result.RIDERS_PER_LINEUP
+    def get_all_standings(self, league_id: int) -> dict[str, list[StandingsItem]]:
+        """The standings of every competition that has players, by competition code."""
+        return self._get_standings(league_id)
 
-            user_penalty = penalty_points_by_user.get(user_id, 0)
+    def _get_standings(self, league_id: int, competition_code: Optional[str] = None) -> dict[str, list[StandingsItem]]:
+        question_totals = self._get_question_totals(league_id, competition_code)
+        penalties = self._get_penalties(league_id, competition_code)
+
+        standings: dict[str, list[StandingsItem]] = defaultdict(list)
+        for row in self._get_lineup_totals(league_id, competition_code):
+            code = row["code"]
+            questions_points, answered_count = question_totals.get((code, row["user_membership_id"]), (0, 0))
+            penalty_points = penalties.get((code, row["user_id"]), 0)
             lineup_points = int(row["lineup_points"] or 0)
-            total_points = lineup_points + questions_points - user_penalty
-            standings_items.append(StandingsItem(
+            standings[code].append(StandingsItem(
                 position=0,
                 user=row["username"],
-                points=total_points,
+                points=lineup_points + questions_points - penalty_points,
                 value=float(row["lineup_value"] or 0),
                 lineup_points=lineup_points,
                 questions_points=questions_points,
-                penalty_points=user_penalty,
-                answered_questions=answered_questions,
-                complete_lineup=complete_lineup,
+                penalty_points=penalty_points,
+                answered_questions=answered_count > 0,
+                complete_lineup=int(row["rider_count"] or 0) >= points_per_result.RIDERS_PER_LINEUP,
             ))
-        standings_items.sort(reverse=True, key=lambda item: item.points)
-        for index, standings_item in enumerate(standings_items):
-            standings_item.position = index + 1
-        return standings_items
 
-    def _get_lineup_totals(self, competition_code: str, league_id: int) -> list[dict]:
-        """One row per registered user with lineup points + value aggregates.
+        for items in standings.values():
+            # By name when the points are the same, so the order never changes between visits.
+            items.sort(key=lambda item: (-item.points, item.user or ""))
+            for index, item in enumerate(items):
+                item.position = index + 1
+        return standings
 
-        Mirrors the old RidersPollRepository.get_registered_users filter
-        (users who have at least one riders_poll row in the competition)
-        joined with their rider_inscriptions aggregates. Uses SELECT DISTINCT
-        in a subquery to avoid duplicating user rows when users have many
-        rider_poll entries.
-        """
-        sql = (
-            "SELECT um.id AS user_membership_id, "
+    def _get_lineup_totals(self, league_id: int, competition_code: Optional[str]) -> list[dict]:
+        """One row per player and competition, for players with at least one rider in it."""
+        return self._rows(
+            "SELECT c.code AS code, "
+            "       um.id AS user_membership_id, "
             "       um.user_id AS user_id, "
             "       users.name AS username, "
             "       COALESCE(SUM(ri.points), 0) AS lineup_points, "
@@ -86,41 +71,52 @@ class StandingsRepository(object):
             "JOIN users ON users.id = um.user_id "
             "JOIN riders_poll rp ON rp.user_membership_id = um.id "
             "JOIN rider_inscriptions ri ON ri.id = rp.rider_inscription_id "
-            "WHERE um.league_id = %s "
-            "  AND rp.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
-            "GROUP BY um.id, um.user_id, users.name"
-        )
-        with self.connection.cursor() as cursor:
-            cursor.execute(sql, (league_id, competition_code))
-            return list(cursor.fetchall())
+            "JOIN competitions c ON c.id = rp.competition_id "
+            "WHERE um.league_id = %s {only_competition}"
+            "GROUP BY c.code, um.id, um.user_id, users.name",
+            [league_id], competition_code)
 
-    def _get_question_totals(self, competition_code: str, league_id: int) -> dict[int, dict]:
-        """For each user_membership, aggregate question points + answered count.
+    def _get_question_totals(self, league_id: int, competition_code: Optional[str]) -> dict[tuple[str, int], tuple[int, int]]:
+        """(points, number of answers) by (competition code, user_membership_id).
 
-        A user earns points_per_result.QUESTIONS for every question where the
-        question is in state 'ANSWERED' and their picked answer matches the
-        canonical answer_id. answered_count is the total number of polls the
-        user submitted (regardless of correctness) — used solely to light up
-        the "answered questions" flag in the standings row.
+        A player earns points_per_result.QUESTIONS for each question that is
+        already answered and where they picked the right answer. The number of
+        answers, right or wrong, only says whether they took part.
         """
-        sql = (
-            "SELECT qp.user_membership_id AS user_membership_id, "
+        rows = self._rows(
+            "SELECT c.code AS code, "
+            "       qp.user_membership_id AS user_membership_id, "
             "       SUM(CASE WHEN q.state='ANSWERED' AND qp.answer=q.answer_id "
             "                THEN %s ELSE 0 END) AS questions_points, "
             "       COUNT(*) AS answered_count "
             "FROM questions_poll qp "
             "JOIN questions q ON q.id = qp.question_id "
             "JOIN user_memberships um ON um.id = qp.user_membership_id "
-            "WHERE um.league_id = %s "
-            "  AND qp.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
-            "GROUP BY qp.user_membership_id"
-        )
+            "JOIN competitions c ON c.id = qp.competition_id "
+            "WHERE um.league_id = %s {only_competition}"
+            "GROUP BY c.code, qp.user_membership_id",
+            [points_per_result.QUESTIONS, league_id], competition_code)
+        return {
+            (row["code"], row["user_membership_id"]): (int(row["questions_points"] or 0), int(row["answered_count"] or 0))
+            for row in rows
+        }
+
+    def _get_penalties(self, league_id: int, competition_code: Optional[str]) -> dict[tuple[str, int], int]:
+        """Penalty points by (competition code, user_id)."""
+        rows = self._rows(
+            "SELECT c.code AS code, p.user_id AS user_id, SUM(p.points) AS points "
+            "FROM penalties p "
+            "JOIN competitions c ON c.id = p.competition_id "
+            "WHERE p.league_id = %s {only_competition}"
+            "GROUP BY c.code, p.user_id",
+            [league_id], competition_code)
+        return {(row["code"], row["user_id"]): int(row["points"]) for row in rows}
+
+    def _rows(self, sql: str, params: list, competition_code: Optional[str]) -> list[dict]:
+        only_competition = ""
+        if competition_code is not None:
+            only_competition = "AND c.code = %s "
+            params = [*params, competition_code]
         with self.connection.cursor() as cursor:
-            cursor.execute(sql, (points_per_result.QUESTIONS, league_id, competition_code))
-            return {
-                row["user_membership_id"]: {
-                    "questions_points": int(row["questions_points"] or 0),
-                    "answered_count": int(row["answered_count"] or 0),
-                }
-                for row in cursor.fetchall()
-            }
+            cursor.execute(sql.replace("{only_competition}", only_competition), params)
+            return list(cursor.fetchall())

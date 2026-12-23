@@ -15,10 +15,10 @@ def palmares(mocker):
     def build(**competitions):
         competitions_db.get_competitions.return_value = [
             Competition(code, 2026, state, code, 21, code, "") for code, (state, _) in competitions.items()]
-        standings_db.get_standings.side_effect = lambda code, league_id: [
+        standings_db.get_all_standings.return_value = {code: [
             StandingsItem(position=index + 1, user=name, points=points, value=150, lineup_points=points,
                           questions_points=0, penalty_points=0, answered_questions=True, complete_lineup=True)
-            for index, (name, points) in enumerate(competitions[code][1])]
+            for index, (name, points) in enumerate(players)] for code, (_, players) in competitions.items() if players}
         return [item.get_external_model() for item in PalmaresRepository().get_palmares(7)]
     return build
 
