@@ -19,10 +19,11 @@ class RiderRepository(object):
 
     def get_riders_by_competition_and_user(self, uid: str, competition_code: str, league_id: int) -> list[Rider]:
         all_riders = self.get_riders_by_competition(competition_code)
-        selected_rider_ids = self.get_selected_rider_ids(uid, competition_code, league_id)
+        selected_riders = self.get_selected_riders(uid, competition_code, league_id)
         for rider in all_riders:
-            if rider.rider_id in selected_rider_ids:
+            if rider.rider_id in selected_riders:
                 rider.selected = True
+                rider.captain = selected_riders[rider.rider_id]
         return all_riders
 
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
@@ -79,9 +80,10 @@ class RiderRepository(object):
             cursor.execute(sql)
             return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
 
-    def get_selected_rider_ids(self, uid: str, competition_code: str, league_id: int) -> list[int]:
+    def get_selected_riders(self, uid: str, competition_code: str, league_id: int) -> dict[int, bool]:
+        """Whether each rider of the user's lineup is its captain, by rider id."""
         with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as id " \
+            sql = "SELECT riders.id as id, riders_poll.captain as captain " \
                   "FROM riders JOIN riders_poll JOIN rider_memberships JOIN rider_inscriptions " \
                   "ON (" \
                   "  riders.id=rider_memberships.rider_id " \
@@ -93,7 +95,7 @@ class RiderRepository(object):
                   "  AND riders_poll.user_membership_id " \
                   "    IN (SELECT id FROM user_memberships WHERE user_id IN (SELECT id FROM users WHERE uid=%s) AND league_id=%s)"
             cursor.execute(sql, (competition_code, uid, league_id))
-            return list(map(lambda c: c["id"], cursor.fetchall()))
+            return {row["id"]: bool(row["captain"]) for row in cursor.fetchall()}
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
         new_rider_ids = set()

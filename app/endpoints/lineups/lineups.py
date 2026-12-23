@@ -49,7 +49,8 @@ class Lineups(Resource):
         self.logger.info(f"Input: {request.json}")
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
-        validate_lineup(riders, self.riders_db.get_riders_by_competition(competition_code))
-        self.db.save_user_lineups(uid, competition_code, league_id, riders)
+        captain_id = request.json.get('captainId')
+        validate_lineup(riders, captain_id, self.riders_db.get_riders_by_competition(competition_code))
+        self.db.save_user_lineups(uid, competition_code, league_id, riders, captain_id)
 
         return self.utils.success_response()

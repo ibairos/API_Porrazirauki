@@ -2,9 +2,10 @@
 
 The backend for [Porra Zirauki](https://porrazirauki.ddns.net), a
 fantasy-cycling prediction league. Before a stage race, players pick 12
-riders within a 150-million budget and answer prediction questions. This
-API stores lineups and leagues, scrapes stage results from
-procyclingstats.com, turns them into points and serves standings.
+riders within a 150-million budget, one of them as captain, and answer
+prediction questions. This API stores lineups and leagues, scrapes stage
+results from procyclingstats.com, turns them into points and serves
+standings.
 
 - **Who uses it:** a group of friends and friends of friends. It has run every
   season since 2019, with a few hundred registered players and 50–100 active
@@ -91,6 +92,7 @@ cp /path/to/firebase-admin.json ./auth.json
 # 6. Bootstrap the schema (once per fresh DB)
 mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
+mysql -u<user> -p <db> < migrations/002_captain.sql
 ```
 
 ### Run
@@ -114,6 +116,7 @@ these libraries apart from the ones the rest of the Pi uses.
 ```bash
 git pull
 .venv/bin/pip install -r requirements.txt
+# if migrations/ has a new file, run it here: the new code needs it
 sudo supervisorctl restart gunicorn
 ```
 
@@ -165,6 +168,7 @@ list).
 |---------------------------------|-------------------------------------------------------------------------|
 | `create_tables.sql`             | Creates all base tables. Safe to run against an empty DB.               |
 | `migrations/001_indexes.sql`    | Adds hot-path indexes (PERF-009). Idempotent via a stored-procedure guard. |
+| `migrations/002_captain.sql`    | Adds the captain to lineups. Idempotent too. Earlier lineups have none.  |
 
 ### Applying migrations
 
@@ -172,16 +176,19 @@ list).
 # Fresh install
 mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
+mysql -u<user> -p <db> < migrations/002_captain.sql
 
-# Existing deployment (only the indexes are new)
+# Existing deployment (before restarting with the new code)
 mysql -u<user> -p <db> < migrations/001_indexes.sql
+mysql -u<user> -p <db> < migrations/002_captain.sql
 ```
 
-Re-running a migration is a no-op — the stored procedure checks
-`information_schema.statistics` before each `CREATE INDEX`.
+Re-running a migration is a no-op: a stored procedure checks
+`information_schema` before each change.
 
-`CREATE INDEX IF NOT EXISTS` is **not** supported by MySQL (it is
-MariaDB/Postgres syntax), which is why we use the procedure pattern.
+`CREATE INDEX IF NOT EXISTS` and `ADD COLUMN IF NOT EXISTS` are **not**
+supported by MySQL (they are MariaDB syntax), which is why we use the
+procedure pattern.
 
 ---
 
@@ -210,10 +217,17 @@ MariaDB/Postgres syntax), which is why we use the procedure pattern.
 - **Game rules are enforced here, not only in the web app.** Lineups and
   answers can only be saved before the start, and other players' picks
   can only be read after it. `app/helper/poll_validator.py` checks that a
-  lineup has 12 different riders from the competition within budget, and
-  that answers have one valid pick per question. A save replaces the
-  previous picks in one transaction, behind a lock on the user's
-  membership.
+  lineup has 12 different riders from the competition within budget, one of
+  them as captain, and that answers have one valid pick per question. A save
+  replaces the previous picks in one transaction, behind a lock on the
+  user's membership.
+
+- **The captain's points are multiplied when they are read**, not when a
+  stage is scored: `points` and `rider_inscriptions` belong to all the
+  players, and each has their own captain. The multiplier goes from x3 for
+  riders under 10 million to x1.15 from 40 on (`app/common/captain.py`),
+  because with x2 for everyone a rider over 40 was nearly always the best
+  choice.
 
 - **Point scraping.** `PointUpdater` funnels PCS results through
   batch rider-name resolution (`get_rider_ids_from_names`) before

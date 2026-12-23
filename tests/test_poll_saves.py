@@ -16,7 +16,7 @@ from app.model import Rider, UserAnswer
 
 def save_lineup():
     riders = [Rider.from_external_model({"riderId": i}) for i in (1, 2, 3)]
-    RidersPollRepository().save_user_lineups("me", "tour", 7, riders)
+    RidersPollRepository().save_user_lineups("me", "tour", 7, riders, captain_id=2)
 
 
 def save_answers():
@@ -44,6 +44,13 @@ def test_a_save_locks_then_clears_then_inserts_and_commits_once(connection, save
     assert [s.split()[0] for s in statements[2:]] == ["INSERT"] * 3
     # Without begin() the pool may retry a failed statement elsewhere.
     assert [c[0] for c in connection.method_calls if c[0] != "cursor"] == ["begin", "commit"]
+
+
+def test_only_the_chosen_rider_is_saved_as_captain(connection):
+    save_lineup()
+
+    inserts = [c.args for c in executed(connection).call_args_list if c.args[0].startswith("INSERT")]
+    assert [(values[3], values[-1]) for _, values in inserts] == [(1, False), (2, True), (3, False)]
 
 
 def test_only_the_outermost_transaction_begins_and_commits(connection):

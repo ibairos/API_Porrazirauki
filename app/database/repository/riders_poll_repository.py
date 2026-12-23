@@ -40,7 +40,8 @@ class RidersPollRepository(object):
             cursor.execute(sql, (league_id, competition_code))
             return cursor.fetchall()
 
-    def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider]) -> None:
+    def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider],
+                          captain_id: int) -> None:
         """Replace the user's lineup; if anything fails, the previous one stays."""
         with transaction(), self.connection.cursor() as cursor:
             self.league_db.lock_user_membership(uid, league_id)
@@ -50,7 +51,8 @@ class RidersPollRepository(object):
                       "(" \
                       "  user_membership_id, " \
                       "  competition_id, " \
-                      "  rider_inscription_id" \
+                      "  rider_inscription_id, " \
+                      "  captain" \
                       ") " \
                       "VALUES " \
                       "(" \
@@ -63,9 +65,11 @@ class RidersPollRepository(object):
                       "      AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
                       "    ) " \
                       "    WHERE riders.id=%s AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
-                      "  )" \
+                      "  ), " \
+                      "  %s" \
                       ")"
-                cursor.execute(sql, (uid, league_id, competition_code, rider.rider_id, competition_code))
+                cursor.execute(sql, (uid, league_id, competition_code, rider.rider_id, competition_code,
+                                     rider.rider_id == captain_id))
             db_commit(self.connection)
 
     def fetch_user_lineups(self, user_membership_id: int, competition_code: str) -> list[Rider]:
@@ -88,7 +92,8 @@ class RidersPollRepository(object):
             sql = "SELECT riders_poll.user_membership_id as user_membership_id, riders.id as rider_id, rider_names.name as name, team_names.name as team, " \
                   "riders.country as country, riders.img as img, riders.link as link, " \
                   "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
-                  "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id " \
+                  "rider_inscriptions.ideal as ideal, rider_inscriptions.id as inscription_id, " \
+                  "riders_poll.captain as captain " \
                   "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships JOIN rider_inscriptions JOIN riders_poll " \
                   "ON (" \
                   "  riders.rider_name_id=rider_names.id " \
@@ -140,4 +145,4 @@ class RidersPollRepository(object):
 
     @staticmethod
     def calculate_user_points(lineups: list[Rider]) -> int:
-        return sum(l.points for l in lineups)
+        return sum(rider.points + rider.captain_bonus for rider in lineups)

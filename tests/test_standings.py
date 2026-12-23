@@ -20,10 +20,11 @@ def standings(mocker):
     return build
 
 
-def lineup(code, player_id, name, points, riders=12):
+def lineup(code, player_id, name, points, riders=12, captain=(0, 0)):
     # A membership id that differs from the user id: penalties go by user, answers by membership.
     return {"code": code, "user_membership_id": player_id + 100, "user_id": player_id, "username": name,
-            "lineup_points": points, "lineup_value": 149.5, "rider_count": riders}
+            "lineup_points": points, "lineup_value": 149.5, "rider_count": riders,
+            "captain_points": captain[0], "captain_value": captain[1]}
 
 
 def test_questions_add_points_and_penalties_take_them(standings):
@@ -38,6 +39,16 @@ def test_questions_add_points_and_penalties_take_them(standings):
     assert (first["answeredQuestions"], first["completeLineup"]) == (True, True)
     assert (second["position"], second["user"], second["points"], second["penaltyPoints"]) == (2, "Jon", 110, 10)
     assert (second["answeredQuestions"], second["completeLineup"]) == (False, False)
+
+
+def test_the_captain_adds_a_bonus_that_can_decide_the_race(standings):
+    db = standings([lineup("tour", 1, "Ane", 300, captain=(100, 25.0)), lineup("tour", 2, "Jon", 320),
+                    lineup("tour", 3, "Miren", 200, captain=(80, 9.9))])
+
+    items = [item.get_external_model() for item in db.get_standings("tour", 7)]
+
+    assert [(item["user"], item["points"], item["lineupPoints"], item["captainBonus"]) for item in items] == [
+        ("Miren", 360, 360, 160), ("Ane", 350, 350, 50), ("Jon", 320, 320, 0)]
 
 
 def test_players_with_the_same_points_are_listed_by_name(standings):

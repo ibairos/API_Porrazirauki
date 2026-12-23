@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS riders_poll (
   user_membership_id INT,
   competition_id INT,
   rider_inscription_id INT,
+  captain BOOLEAN NOT NULL DEFAULT FALSE,
   FOREIGN KEY (user_membership_id) REFERENCES user_memberships (id),
   FOREIGN KEY (competition_id) REFERENCES competitions (id),
   FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)

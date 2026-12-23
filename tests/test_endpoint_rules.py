@@ -64,8 +64,8 @@ def make_rider(rider_id, value):
     return Rider(rider_id, f"Rider {rider_id}", "Team", value, 0, -1, "", "", "")
 
 
-def lineup_of(*rider_ids, **extra):
-    return {"riders": [{"riderId": rider_id, **extra} for rider_id in rider_ids]}
+def lineup_of(*rider_ids, captain=1, **extra):
+    return {"riders": [{"riderId": rider_id, **extra} for rider_id in rider_ids], "captainId": captain}
 
 
 def answers_of(*pairs):
@@ -75,11 +75,11 @@ def answers_of(*pairs):
 # ---- PUT /lineups ---------------------------------------------------------
 
 def test_a_full_lineup_worth_exactly_the_budget_is_saved(client, api):
-    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13)), headers=HEADERS)
+    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13), captain=12), headers=HEADERS)
 
     assert response.status_code == 200
-    uid, code, league_id, riders = api.lineups.save_user_lineups.call_args.args
-    assert (uid, code, league_id) == ("me", "tour", 7)
+    uid, code, league_id, riders, captain_id = api.lineups.save_user_lineups.call_args.args
+    assert (uid, code, league_id, captain_id) == ("me", "tour", 7, 12)
     assert [rider.rider_id for rider in riders] == list(range(1, 13))
 
 
@@ -110,6 +110,10 @@ def test_picks_are_rejected_once_the_race_has_started(client, api, state, url, b
     (lineup_of(*range(1, 12), 99), "over budget"),
     # The value the client claims must not matter.
     (lineup_of(*range(1, 12), 99, value=0.1), "over budget"),
+    ({"riders": lineup_of(*range(1, 13))["riders"]}, "as captain"),  # what the web sent before captains
+    (lineup_of(*range(1, 13), captain=None), "as captain"),
+    (lineup_of(*range(1, 13), captain=13), "as captain"),            # in the race, not in the lineup
+    (lineup_of(*range(1, 13), captain=[1]), "as captain"),
 ])
 def test_a_lineup_that_breaks_the_rules_is_rejected(client, api, body, reason):
     response = client.put(LINEUP_URL, json=body, headers=HEADERS)

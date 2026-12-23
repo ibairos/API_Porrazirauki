@@ -12,11 +12,11 @@ from app.database.repository.exception import InvalidAnswersException, InvalidLi
 from app.model import Question, Rider, UserAnswer
 
 
-def validate_lineup(selected: list[Rider], available: list[Rider]) -> None:
-    """Raise unless ``selected`` is a full, affordable team from ``available``.
+def validate_lineup(selected: list[Rider], captain_id: object, available: list[Rider]) -> None:
+    """Raise unless ``selected`` is a full, affordable team from ``available``, with a captain.
 
     ``available`` is every rider inscribed in the competition, with the values
-    stored for it.
+    stored for it. ``captain_id`` is raw JSON, like the rider ids.
     """
     values = {rider.rider_id: rider.value or 0 for rider in available}
     rider_ids = [rider.rider_id for rider in selected]
@@ -33,6 +33,10 @@ def validate_lineup(selected: list[Rider], available: list[Rider]) -> None:
     total = round(sum(values[rider_id] for rider_id in rider_ids), 2)
     if total > points_per_result.MAX_LINEUP_VALUE:
         raise InvalidLineupException(f"Lineup is over budget: {total}")
+    # Required, not optional: a page from before captains existed would save
+    # without one, and the player would lose the bonus without noticing.
+    if captain_id not in rider_ids:
+        raise InvalidLineupException("Lineup must have one of its riders as captain")
 
 
 def validate_answers(answers: list[UserAnswer], questions: list[Question]) -> None:

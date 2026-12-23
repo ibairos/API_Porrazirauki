@@ -4,12 +4,13 @@ from typing import Optional
 from app.database import DBAdapter
 from app.model import StandingsItem
 from app.common import points_per_result
+from app.common.captain import captain_bonus
 
 
 class StandingsRepository(object):
     """Standings from three aggregate queries, however many players or competitions.
 
-    1. Each player's lineup points, value and number of riders.
+    1. Each player's lineup points, value, number of riders and captain.
     2. Each player's question points, and how many questions they answered.
     3. Each player's penalties.
 
@@ -37,13 +38,15 @@ class StandingsRepository(object):
             code = row["code"]
             questions_points, answered_count = question_totals.get((code, row["user_membership_id"]), (0, 0))
             penalty_points = penalties.get((code, row["user_id"]), 0)
-            lineup_points = int(row["lineup_points"] or 0)
+            bonus = captain_bonus(int(row["captain_points"]), float(row["captain_value"]))
+            lineup_points = int(row["lineup_points"] or 0) + bonus
             standings[code].append(StandingsItem(
                 position=0,
                 user=row["username"],
                 points=lineup_points + questions_points - penalty_points,
                 value=float(row["lineup_value"] or 0),
                 lineup_points=lineup_points,
+                captain_bonus=bonus,
                 questions_points=questions_points,
                 penalty_points=penalty_points,
                 answered_questions=answered_count > 0,
@@ -66,7 +69,10 @@ class StandingsRepository(object):
             "       users.name AS username, "
             "       COALESCE(SUM(ri.points), 0) AS lineup_points, "
             "       COALESCE(SUM(ri.value), 0)  AS lineup_value, "
-            "       COUNT(rp.id) AS rider_count "
+            "       COUNT(rp.id) AS rider_count, "
+            # One captain at most, so these are that rider's (0 if there is none).
+            "       COALESCE(SUM(CASE WHEN rp.captain THEN ri.points END), 0) AS captain_points, "
+            "       COALESCE(SUM(CASE WHEN rp.captain THEN ri.value END), 0)  AS captain_value "
             "FROM user_memberships um "
             "JOIN users ON users.id = um.user_id "
             "JOIN riders_poll rp ON rp.user_membership_id = um.id "
