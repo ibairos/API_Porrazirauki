@@ -11,7 +11,9 @@ access_log_format = (
     '[ReqID:%(request_id)s]'
 )
 
-bind = '0.0.0.0:5050'
+# Only nginx, on the same machine, talks to gunicorn. On 0.0.0.0 every device
+# in the network could reach the API without TLS.
+bind = '127.0.0.1:5050'
 workers = 3
 # workers = multiprocessing.cpu_count() * 2
 

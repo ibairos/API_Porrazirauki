@@ -103,8 +103,19 @@ FLASK_ENV=development FLASK_APP=pz flask run
 gunicorn -c gunicorn.conf.py pz:app
 ```
 
-gunicorn binds to `0.0.0.0:5050`; put a reverse proxy (nginx/Caddy) in
-front for TLS.
+gunicorn binds to `127.0.0.1:5050`; put a reverse proxy (nginx/Caddy) on
+the same machine in front for TLS.
+
+### Update it on the Raspberry Pi
+
+supervisor runs `.venv/bin/gunicorn` from this folder. The virtualenv keeps
+these libraries apart from the ones the rest of the Pi uses.
+
+```bash
+git pull
+.venv/bin/pip install -r requirements.txt
+sudo supervisorctl restart gunicorn
+```
 
 ### Running tests
 
