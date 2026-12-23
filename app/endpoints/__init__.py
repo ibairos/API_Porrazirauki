@@ -1,6 +1,7 @@
 from flask_restful import Api
 
 from app import app
+from app.database.repository.exception import APIException
 from app.endpoints.answers import Answers
 from app.endpoints.auth import SignIn, SignUp, SignOut, Users
 from app.endpoints.common import Favicon
@@ -18,7 +19,22 @@ from app.endpoints.standings import Standings
 from app.endpoints.stats import Stats
 from app.endpoints.team_synonyms import TeamSynonyms
 
-api = Api(app)
+
+class PorraApi(Api):
+    def handle_error(self, e):
+        """Leave APIExceptions to the errorhandler in ``app/__init__.py``.
+
+        Flask-RESTful handles errors before Flask does and answers 500 to any
+        exception it doesn't know. It only steps aside in debug mode, so
+        without this the intended 4xx responses show up in development and
+        turn into 500s in production.
+        """
+        if isinstance(e, APIException):
+            raise e
+        return super().handle_error(e)
+
+
+api = PorraApi(app)
 
 api.add_resource(Competitions, "/competitions")
 api.add_resource(Leagues, "/leagues")
