@@ -109,16 +109,16 @@ class AuthRepository(object):
             cursor.execute(sql, (token,))
             self.connection.commit()
 
-    def verify_auth_token(self, auth_token: str) -> bool:
+    def verify_auth_token(self, auth_token: str) -> Optional[str]:
+        """Return the uid Firebase issued the token to, or None if it isn't valid."""
         try:
-            auth.verify_id_token(auth_token)
-            return True
+            return auth.verify_id_token(auth_token)["uid"]
         except CertificateFetchError as e:
             # Transient Firebase connectivity issue — do NOT log the user out.
             self.logger.error("Transient error verifying token (cert fetch): %s", e)
-            return False
+            return None
         except (InvalidIdTokenError, ExpiredIdTokenError, RevokedIdTokenError, UserDisabledError) as e:
             self.logger.error("Invalid/expired/revoked/disabled token: %s", e)
             self.remove_token(auth_token)
             self.logger.info("Token removed from database")
-            return False
+            return None

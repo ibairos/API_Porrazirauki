@@ -24,8 +24,11 @@ class SignIn(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
         auth_token = args.get('x-auth-token')
-        self.utils.assert_valid_auth_token(auth_token)
+        uid = self.utils.assert_valid_auth_token(auth_token)
         user = User.from_external_model(request.json["user"])
+        # Whose token it is decides who signs in, not the uid in the body:
+        # trusting that would let any player sign in as another one.
+        user.uid = uid
         self.db.set_auth_token(user.uid, auth_token)
         self.db.update_user(user)
 

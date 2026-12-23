@@ -25,8 +25,9 @@ class SignUp(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
         auth_token = args.get('x-auth-token')
-        self.utils.assert_valid_auth_token(auth_token)
+        uid = self.utils.assert_valid_auth_token(auth_token)
         user = User.from_external_model(request.json["user"])
+        user.uid = uid  # never the uid in the body, see SignIn
         try:
             self.db.create_user(user, auth_token)
         except UserExistsException:

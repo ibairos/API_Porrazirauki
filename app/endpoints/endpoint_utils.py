@@ -22,10 +22,13 @@ class EndpointUtils(object):
             raise UserForbiddenException()
         return uid
 
-    def assert_valid_auth_token(self, auth_token: str) -> None:
+    def assert_valid_auth_token(self, auth_token: str) -> str:
+        """Verify the token with Firebase and return the uid it belongs to."""
         self.assert_not_empty(auth_token)
-        if not self.auth_db.verify_auth_token(auth_token):
+        uid = self.auth_db.verify_auth_token(auth_token)
+        if not uid:
             raise UserForbiddenException()
+        return uid
 
     def assert_admin(self, uid: str) -> None:
         self.logger.info(f"Checking if user with uid: {uid} is an admin")
