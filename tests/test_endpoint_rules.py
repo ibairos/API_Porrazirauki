@@ -202,3 +202,12 @@ def test_sign_in_with_an_unverified_token_is_refused(client, firebase, mocker, e
 
     assert response.status_code == 403
     db.set_auth_token.assert_not_called()
+
+
+def test_browsers_may_remember_that_they_can_call_the_api(client):
+    response = client.options("/memberships", headers={
+        "Origin": "https://porrazirauki.ddns.net",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "x-auth-token",
+    })
+    assert response.headers["Access-Control-Max-Age"] == "7200"

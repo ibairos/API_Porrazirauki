@@ -39,15 +39,18 @@ def _handle_api_exception(e: APIException):
 # list (e.g. ',,,' or '   ,') is treated as an operator mistake and we
 # refuse to start rather than silently disable CORS for every caller.
 _cors_raw = app.config.get('CORS_ORIGINS') or '*'
+# Browsers ask permission (an OPTIONS request) before each call that carries
+# the session key. This lets them remember the answer: 2 hours is Chrome's cap.
+_CORS_MAX_AGE = 7200
 if _cors_raw.strip() == '*':
-    CORS(app)
+    CORS(app, max_age=_CORS_MAX_AGE)
 else:
     _cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip()]
     if not _cors_origins:
         raise RuntimeError(
             "CORS_ORIGINS resolved to an empty list. Set '*' explicitly "
             "or provide at least one origin.")
-    CORS(app, origins=_cors_origins)
+    CORS(app, origins=_cors_origins, max_age=_CORS_MAX_AGE)
 
 def init_firebase() -> None:
     """Initialize the default Firebase Admin app from the service-account file.
