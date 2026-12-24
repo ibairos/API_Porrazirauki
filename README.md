@@ -36,6 +36,7 @@ flowchart LR
   sharing one pooled connection per request.
 - `app/results/`: where results come from, one class per site, and how the
   names they use are matched with the game's riders.
+- `app/season/`: the command that brings in the teams and riders of a season.
 - `app/helper/point_updater.py`: the scoring pipeline. It reads a stage,
   validates every classification, then writes points, rider totals, the
   ideal team and the competition's last stage in a single transaction.
@@ -127,6 +128,30 @@ git pull
 sudo supervisorctl restart gunicorn
 ```
 
+### Teams and riders of a new season
+
+```bash
+.venv/bin/python -m app.season 2027          # shows what it would do
+.venv/bin/python -m app.season 2027 --apply  # does it, all or nothing
+```
+
+It takes a couple of minutes and needs no account:
+
+- **Teams**: the UCI's list of WorldTeams and ProTeams. A team that keeps its
+  name keeps last year's spelling and synonyms.
+- **Riders**: the rosters of CQ Ranking, with the country. Names get their
+  accents from Wikidata when it has the rider.
+- **Photos**: Wikimedia Commons, also for the riders who had one of
+  ProCyclingStats, which don't load in other sites any more. About half of
+  the riders have one.
+
+What is already there stays as it is, so run it again whenever there is more:
+the UCI completes its list during the winter, and riders move in summer. What
+it can't decide, like two riders for one name or a likely nickname, is listed
+at the end and left alone. Add a synonym if it's the same rider, or create the
+rider if it isn't, and it won't ask again. Basque riders come as Spanish or
+French: mark the new ones in the admin's page.
+
 ### Running tests
 
 ```bash
@@ -138,8 +163,9 @@ The suite needs no database, network, Firebase credentials or `.env`. It
 covers the scoring path: the ideal-team knapsack (checked against brute
 force on random inputs), stage classification, result validation, and the
 guard that stops empty results from wiping a stage. The results sites are
-replaced with small made-up pages, most of them of races that aren't over. It
-also covers what players may submit and see, and whose account a sign-in
+replaced with small made-up pages, most of them of races that aren't over. So
+are the ones with the teams and riders of a season, most of them with doubts.
+It also covers what players may submit and see, and whose account a sign-in
 opens, through the real Flask routes. Repositories are replaced with autospec
 mocks, and any attempt to open a MySQL or network connection fails the test.
 CI runs the suite on Python 3.9 and 3.12 for every push and pull request

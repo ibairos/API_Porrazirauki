@@ -11,7 +11,7 @@ import requests
 
 from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException
 from app.model import Competition, Rider
-from app.results import (AsoResults, GiroResults, IndependentResults, RiderFinder, giro, independent, aso,
+from app.results import (AsoResults, GiroResults, IndependentResults, RiderFinder, giro, cq_ranking, aso,
                          results_source, web, wikipedia)
 
 
@@ -34,7 +34,7 @@ def site(monkeypatch):
             raise IncompleteResultsException("Could not read " + url)
         return SimpleNamespace(content=content, text=content, json=lambda: content)
 
-    for module in (aso, giro, independent, wikipedia):
+    for module in (aso, giro, cq_ranking, wikipedia):
         monkeypatch.setattr(module, "read", read)
     return pages
 
@@ -308,15 +308,15 @@ def cq_page(*rows):
 
 @pytest.fixture
 def cq(site):
-    site[independent.CQ_RANKING + "RaceCal.asp?year=2026&month=8"] = (
+    site[cq_ranking.CQ_RANKING + "RaceCal.asp?year=2026&month=8"] = (
         '<table><tr><td><a href="race.asp?raceid=9">Vuelta a Burgos</a><a href="tour.asp?tourid=8">stages</a></td></tr>'
         '<tr><td><a href="race.asp?raceid=1">Vuelta a España</a><a href="tour.asp?tourid=7">stages</a></td></tr></table>')
-    site[independent.CQ_RANKING + "tour.asp?tourid=7"] = (
+    site[cq_ranking.CQ_RANKING + "tour.asp?tourid=7"] = (
         '<a href="race.asp?raceid=1">General classification</a><a href="race.asp?raceid=3">Stage 10 : C - D</a>'
         '<a href="race.asp?raceid=2">Stage 1 : A - B</a><a href="race.asp?raceid=4">Stage 2 : B - C</a>')
-    site[independent.CQ_RANKING + "race.asp?raceid=2"] = cq_page(("", "RIDER Cleo"), ("1.", "RIDER Ana"), ("2.", "RIDER Cleo"),
+    site[cq_ranking.CQ_RANKING + "race.asp?raceid=2"] = cq_page(("", "RIDER Cleo"), ("1.", "RIDER Ana"), ("2.", "RIDER Cleo"),
                                                                 ("DNF", "RIDER Dana"))
-    site[independent.CQ_RANKING + "race.asp?raceid=4"] = cq_page(("1.", "no result"))
+    site[cq_ranking.CQ_RANKING + "race.asp?raceid=4"] = cq_page(("1.", "no result"))
     add_wikipedia(site, "2026 Vuelta a España")
     return IndependentResults(race("vuelta_a_espana_2026"))
 

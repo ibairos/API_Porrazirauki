@@ -19,6 +19,11 @@ def words(name: str) -> frozenset[str]:
     return frozenset(re.sub(r"[^a-z0-9]+", " ", plain).split())
 
 
+def alike(one: frozenset[str], other: frozenset[str]) -> bool:
+    """The same name but for a second surname or a middle name that only one has."""
+    return len(one & other) >= 2 and (one <= other or other <= one)
+
+
 class RiderFinder(object):
     """Finds the riders of a competition by the name a results site gives them.
 
@@ -53,9 +58,7 @@ class RiderFinder(object):
             if found:
                 break
         else:
-            # A second surname or a middle name that only one of them has.
-            found = self._matching(self.names + self.synonyms, lambda known: len(
-                known & wanted) >= 2 and (known <= wanted or wanted <= known))
+            found = self._matching(self.names + self.synonyms, lambda known: alike(known, wanted))
         if not found:
             raise RiderNotFoundException("Rider not found by name: {}. Add it as a synonym.".format(name))
         if found[0].rider_id not in self.ids:

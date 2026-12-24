@@ -6,11 +6,10 @@ from selectolax.lexbor import LexborHTMLParser
 
 from app.database.repository.exception import IncompleteResultsException
 from app.model import Competition, RaceResult
+from app.results.cq_ranking import cq_page
 from app.results.source import ResultsSource
-from app.results.web import read
 from app.results.wikipedia import Wikipedia
 
-CQ_RANKING = "https://cqranking.com/men/asp/gen/"
 # How each race is called there, and the months in which it can start.
 RACES = {
     "giro_d_italia": ("Giro d.?Italia", (5, 4)),
@@ -61,7 +60,7 @@ class IndependentResults(ResultsSource):
             self.links = self._race_links()
         for text, link in self.links:
             if re.match(title, text):
-                return self._rows(self._page(link))
+                return self._rows(cq_page(link))
         raise IncompleteResultsException(
             'CQ Ranking doesn\'t have "{}" yet. Nothing was written.'.format(title))
 
@@ -69,11 +68,11 @@ class IndependentResults(ResultsSource):
         """(title, link) of every stage and final classification of the race."""
         name, months = RACES[self.competition.race]
         for month in months:
-            calendar = self._page("RaceCal.asp?year={}&month={}".format(self.competition.year, month))
+            calendar = cq_page("RaceCal.asp?year={}&month={}".format(self.competition.year, month))
             for row in calendar.css("tr"):
                 race, stages = row.css_first('a[href*="race.asp"]'), row.css_first('a[href*="tour.asp"]')
                 if race and stages and re.fullmatch(name, race.text(strip=True)):
-                    page = self._page(stages.attributes["href"])
+                    page = cq_page(stages.attributes["href"])
                     return [(link.text(strip=True), link.attributes["href"])
                             for link in page.css('a[href*="race.asp"]')]
         raise IncompleteResultsException(
@@ -93,9 +92,3 @@ class IndependentResults(ResultsSource):
                 rows.append(RaceResult(rider.text(strip=True), team.text(strip=True) if team else "",
                                        int(position[1])))
         return rows
-
-    @staticmethod
-    def _page(link: str) -> LexborHTMLParser:
-        response = read(CQ_RANKING + link)
-        response.encoding = "cp1252"  # what it is; it says iso-8859-1
-        return LexborHTMLParser(response.text)
