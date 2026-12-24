@@ -13,7 +13,7 @@ os.environ.setdefault("FLASK_ENV", "testing")
 import pymysql  # noqa: E402
 import pytest  # noqa: E402
 
-from app.model import Competition, PCSRaceResult  # noqa: E402
+from app.model import Competition, RaceResult  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -34,5 +34,5 @@ def competition():
 def results():
     """Build a classification from positions: results(1, 2, 3)."""
     def build(*positions):
-        return [PCSRaceResult("Rider {}".format(i), "rider/{}".format(i), p) for i, p in enumerate(positions)]
+        return [RaceResult("Rider {}".format(i), "Team", p) for i, p in enumerate(positions)]
     return build

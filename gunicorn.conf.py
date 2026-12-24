@@ -17,9 +17,9 @@ bind = '127.0.0.1:5050'
 workers = 3
 # workers = multiprocessing.cpu_count() * 2
 
-# Scraping/point-update endpoints can block a worker for up to a couple
-# of minutes while crochet/scrapy finish a crawl. 3 minutes gives enough
-# headroom without letting truly hung workers hold the slot forever.
+# Scoring a stage blocks a worker while it reads several pages of the
+# results sites, up to a couple of minutes if they are slow. 3 minutes gives
+# enough headroom without letting truly hung workers hold the slot forever.
 timeout = 3 * 60  # 3 minutes
 
 # HTTP keep-alive timeout. 5s is the gunicorn recommendation for

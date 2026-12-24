@@ -3,8 +3,8 @@
 The backend for [Porra Zirauki](https://porrazirauki.ddns.net), a
 fantasy-cycling prediction league. Before a stage race, players pick 12
 riders within a 150-million budget, one of them as captain, and answer
-prediction questions. This API stores lineups and leagues, scrapes stage
-results from procyclingstats.com, turns them into points and serves
+prediction questions. This API stores lineups and leagues, reads the stage
+results from the races' own sites, turns them into points and serves
 standings.
 
 - **Who uses it:** a group of friends and friends of friends. It has run every
@@ -25,7 +25,8 @@ flowchart LR
     G -->|verify ID token at sign-in| F[Firebase Auth]
     Admin[Admin: score a stage] -->|PUT /points/comp/stage| G
     G --> U[PointUpdater]
-    U -->|scrape| P[procyclingstats.com]
+    U -->|official| O[Giro, Tour and Vuelta sites]
+    U -->|alternate| P[CQ Ranking + Wikipedia]
     U -->|validate, then one transaction| M
 ```
 
@@ -33,7 +34,9 @@ flowchart LR
   questions, points, standings, admin tools).
 - `app/database/repository/`: SQL access, one repository per table group,
   sharing one pooled connection per request.
-- `app/helper/point_updater.py`: the scoring pipeline. It scrapes a stage,
+- `app/results/`: where results come from, one class per site, and how the
+  names they use are matched with the game's riders.
+- `app/helper/point_updater.py`: the scoring pipeline. It reads a stage,
   validates every classification, then writes points, rider totals, the
   ideal team and the competition's last stage in a single transaction.
 - `app/utils/ideal.py`: the "ideal team" (best possible lineup in hindsight),
@@ -41,11 +44,15 @@ flowchart LR
 
 ## What's worth a look
 
-- **Scoring can't half-apply.** A flaky scrape comes back as an empty or
-  partial classification. The updater rejects anything that doesn't cover
-  every scoring position exactly once, so nothing is written and the admin
-  gets a 502 naming what was missing. Re-running a stage replaces its points
-  instead of doubling them (row lock plus delete-and-insert).
+- **Scoring can't half-apply.** A site that is down, has changed or is still
+  waiting for riders gives an empty or partial classification. The updater
+  rejects anything that doesn't cover every scoring position exactly once, so
+  nothing is written and the admin gets a 502 naming what was missing.
+  Re-running a stage replaces its points instead of doubling them (row lock
+  plus delete-and-insert).
+- **It knows when a stage is over.** The official sites publish standings
+  while riders are still on the road, and those look perfectly valid. A stage
+  only counts when everyone left in the race has finished or abandoned.
 - **Tests pin the scoring path.** The knapsack is checked against brute force
   on random inputs, and the updater tests use autospec mocks with network and
   MySQL blocked, so they run anywhere. Writing them surfaced a real bug: the
@@ -130,14 +137,13 @@ pytest
 The suite needs no database, network, Firebase credentials or `.env`. It
 covers the scoring path: the ideal-team knapsack (checked against brute
 force on random inputs), stage classification, result validation, and the
-guard that stops an empty scrape from wiping a stage. It also covers what
-players may submit and see, and whose account a sign-in opens, through the
-real Flask routes. Repositories are
-replaced with autospec mocks, and any attempt to open a MySQL or network
-connection fails the test. The scraper is the exception: it runs for real
-against a small page on localhost, so a Scrapy release that can't start it
-fails here and not on race day. CI runs the suite on Python 3.9 and 3.12 for
-every push and pull request (`.github/workflows/tests.yml`).
+guard that stops empty results from wiping a stage. The results sites are
+replaced with small made-up pages, most of them of races that aren't over. It
+also covers what players may submit and see, and whose account a sign-in
+opens, through the real Flask routes. Repositories are replaced with autospec
+mocks, and any attempt to open a MySQL or network connection fails the test.
+CI runs the suite on Python 3.9 and 3.12 for every push and pull request
+(`.github/workflows/tests.yml`).
 
 ---
 
@@ -229,15 +235,29 @@ procedure pattern.
   because with x2 for everyone a rider over 40 was nearly always the best
   choice.
 
-- **Point scraping.** `PointUpdater` funnels PCS results through
-  batch rider-name resolution (`get_rider_ids_from_names`) before
-  writing to the `points` table. Unknown names raise
-  `RiderNotFoundException` so the scrape aborts rather than silently
-  dropping points.
+- **Two free sources of results** (`app/results/`), with no account or key.
+  They are read with ordinary requests that say who is asking.
 
-- **Points writes are all-or-nothing.** The scraper reports upstream
-  trouble (404, timeout, rate limit, changed markup) as an empty row
-  list, so `PointUpdater.validate_results` checks every classification
+  | | Official (default) | Alternate (`useAlternateSource`) |
+  |---|---|---|
+  | Tour, Vuelta | the feed of their live race page (JSON) | CQ Ranking: stages, final overall, points and mountains |
+  | Giro | its standings pages | Wikipedia: overall after each stage, best young rider and team |
+  | Ready | when the last rider is in: minutes after the winner on a flat stage, up to 45 in the mountains | the same evening |
+  | Team time trials | Tour and Vuelta | no |
+
+  The jury can still correct a result after the finish, so an hour after the
+  winner is a good moment to score. Scoring the stage again replaces it.
+
+- **Rider names.** Each site writes them its own way. `RiderFinder` compares
+  them without order, case or accents, only with the riders registered in the
+  competition, and accepts an extra surname or middle name if that leaves one
+  rider. Anything else raises `RiderNotFoundException`, so the run aborts
+  rather than silently dropping points. Nicknames ("Eddie" for "Edward") need
+  a synonym, once.
+
+- **Points writes are all-or-nothing.** The sources raise when a site
+  can't be read or the race isn't over, and
+  `PointUpdater.validate_results` checks every classification
   before anything is written: each must cover its points slots exactly
   once (positions a clean `1..N`, no gaps, duplicates or `999`
   sentinels), or the run aborts with

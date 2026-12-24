@@ -1,11 +1,11 @@
 """PointUpdater: stage classification, result validation and the write guard.
 
-PointUpdater() constructs six repositories, each of which opens a database
-connection, so the ``updater`` fixture replaces those classes with autospec
-mocks. Autospec means a test that calls a misspelled or removed repository
-method fails instead of silently passing.
+PointUpdater() constructs three repositories, each of which opens a database
+connection, so the ``updater`` fixture replaces those classes, and the site the
+results come from, with autospec mocks. Autospec means a test that calls a
+misspelled or removed method fails instead of silently passing.
 """
-from unittest.mock import call
+from unittest.mock import call, create_autospec
 
 import pytest
 
@@ -13,17 +13,32 @@ from app.common import points_per_result
 from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException
 from app.helper import point_updater as module
 from app.helper.point_updater import PointUpdater
-from app.model import PCSRaceResult, StageType
+from app.model import RaceResult, Rider, StageType
+from app.results import ResultsSource
 
-REPOSITORIES = ["PointRepository", "PCSRepositoryCustom", "PCSRepository",
-                "CompetitionRepository", "RiderRepository", "TeamRepository"]
+REPOSITORIES = ["PointRepository", "CompetitionRepository", "RiderRepository"]
 
 
 @pytest.fixture
-def updater(mocker):
+def source(competition):
+    source = create_autospec(ResultsSource, instance=True)
+    source.competition = competition
+    return source
+
+
+@pytest.fixture
+def updater(mocker, competition, source):
+    """The game's riders are "Rider 0" to "Rider 29", with ids from 100, in teams of 8."""
     for name in REPOSITORIES:
         mocker.patch.object(module, name, autospec=True)
-    return PointUpdater()
+    mocker.patch.object(module, "results_source", autospec=True, return_value=source)
+    updater = PointUpdater()
+    updater.comp_db.get_competition.return_value = competition
+    updater.riders_db.get_synonyms.return_value = {}
+    updater.riders_db.get_riders_by_competition.return_value = [
+        Rider(100 + i, "Rider {}".format(i), "Team {}".format(i // 8), 1, 0, i,
+              "Basque Country" if i in (5, 9) else "Spain", "", "", rider_name_id=i) for i in range(30)]
+    return updater
 
 
 def assert_nothing_written(updater, competition):
@@ -31,7 +46,10 @@ def assert_nothing_written(updater, competition):
     assert updater.comp_db.method_calls == [call.get_competition(competition.code)]
     assert updater.points_db.method_calls == []
     assert updater.riders_db.method_calls == []
-    assert updater.teams_db.method_calls == []
+
+
+def points_of(items):
+    return [(item.rider_id, item.points) for item in items]
 
 
 # ---- get_stage_type -------------------------------------------------------
@@ -60,7 +78,7 @@ def test_validate_rejects_short_results_unless_partial_allowed(updater, results)
 
 
 def test_validate_rejects_empty_results_unless_partial_allowed(updater, results):
-    with pytest.raises(IncompleteResultsException, match="nothing scraped"):
+    with pytest.raises(IncompleteResultsException, match="nothing found"):
         updater.validate_results("stage", results(), expected=3)
     updater.validate_results("stage", results(), expected=3, allow_partial=True)
 
@@ -86,24 +104,32 @@ def test_validate_grouped_allows_shared_positions_but_not_gaps(updater, results)
 
 # ---- update ---------------------------------------------------------------
 
-def test_update_with_empty_scrape_raises_and_writes_nothing(updater, competition):
-    updater.comp_db.get_competition.return_value = competition
-    updater.results_db.get_stage_results.return_value = []
-    updater.results_db.get_stage_gc_results.return_value = []
+def test_update_without_results_raises_and_writes_nothing(updater, competition, source):
+    source.stage.return_value = []
+    source.overall.return_value = []
 
-    with pytest.raises(IncompleteResultsException, match="nothing scraped"):
+    with pytest.raises(IncompleteResultsException, match="nothing found"):
         updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False)
 
     assert_nothing_written(updater, competition)
 
 
-def test_update_with_empty_scrape_and_partial_allowed_refuses_to_clear_the_stage(updater, competition):
+def test_update_of_a_race_that_is_not_over_writes_nothing_even_when_partial_is_allowed(
+        updater, competition, source):
+    source.stage.side_effect = IncompleteResultsException("it isn't over yet")
+
+    with pytest.raises(IncompleteResultsException, match="isn't over yet"):
+        updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False, allow_partial=True)
+
+    assert_nothing_written(updater, competition)
+
+
+def test_update_without_results_and_partial_allowed_refuses_to_clear_the_stage(updater, competition, source):
     # allow_partial lets every empty classification through validation, so
     # this is the only path that reaches update()'s own "no points" guard.
     # Without it the transaction would delete the stage and insert nothing.
-    updater.comp_db.get_competition.return_value = competition
-    updater.results_db.get_stage_results.return_value = []
-    updater.results_db.get_stage_gc_results.return_value = []
+    source.stage.return_value = []
+    source.overall.return_value = []
 
     with pytest.raises(IncompleteResultsException, match="refusing to clear"):
         updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False, allow_partial=True)
@@ -111,15 +137,20 @@ def test_update_with_empty_scrape_and_partial_allowed_refuses_to_clear_the_stage
     assert_nothing_written(updater, competition)
 
 
-def test_update_writes_in_order_inside_one_unit(updater, competition, results, mocker):
-    stage = results(*range(1, len(points_per_result.STAGE_NORMAL) + 1))
-    gc = results(*range(1, len(points_per_result.STAGE_GC) + 1))
-    updater.comp_db.get_competition.return_value = competition
-    updater.results_db.get_stage_results.return_value = stage
-    updater.results_db.get_stage_gc_results.return_value = gc
-    updater.riders_db.get_rider_ids_from_names.side_effect = \
-        lambda names: {name: 100 + i for i, name in enumerate(names)}
-    updater.riders_db.get_riders_by_competition.return_value = []
+@pytest.mark.parametrize("alternate", [False, True])
+def test_update_reads_from_the_chosen_source(updater, competition, source, results, alternate):
+    source.stage.return_value = results(*range(1, 26))
+    source.overall.return_value = results(*range(1, 11))
+
+    updater.update(competition.code, 5, is_ttt=False, use_alternate_source=alternate)
+
+    module.results_source.assert_called_once_with(competition, alternate)
+
+
+def test_update_writes_in_order_inside_one_unit(updater, competition, source, results, mocker):
+    # The sources give whole classifications: only the first ones score.
+    source.stage.return_value = results(*range(1, len(points_per_result.STAGE_NORMAL) + 5))
+    source.overall.return_value = results(*range(1, len(points_per_result.STAGE_GC) + 5))
 
     writes = mocker.Mock()
     writes.attach_mock(updater.comp_db, "comp")
@@ -139,36 +170,74 @@ def test_update_writes_in_order_inside_one_unit(updater, competition, results, m
     # points instead of doubling them.
     assert write_calls[1] == call.points.delete_points(code, 5)
     added = write_calls[2].args[0]
-    assert len(added) == len(stage) + len(gc)
-    assert sum(p.points for p in added) == sum(points_per_result.STAGE_NORMAL) + sum(points_per_result.STAGE_GC)
-    updater.alternate_results_db.get_stage_results.assert_not_called()
+    assert points_of(added) == [*((100 + i, points) for i, points in enumerate(points_per_result.STAGE_NORMAL)),
+                                *((100 + i, points) for i, points in enumerate(points_per_result.STAGE_GC))]
+
+
+# ---- each kind of stage ---------------------------------------------------
+
+def test_last_stage_scores_without_the_overall(updater, source, results):
+    source.stage.return_value = results(*range(1, 26))
+
+    assert len(updater.get_last_stage_points(source, 21)) == len(points_per_result.STAGE_NORMAL)
+    source.overall.assert_not_called()
+
+
+def test_team_time_trial_gives_the_team_position_to_all_its_riders(updater, source, results):
+    source.team_time_trial.return_value = results(1, 1, 2, 2, 3, 3, 4, 4)
+    source.overall.return_value = results(*range(1, 11))
+
+    items = updater.get_stage_ttt_points(source, 1)
+
+    first, second, third = points_per_result.STAGE_TTT
+    assert points_of(items)[:-len(points_per_result.STAGE_GC)] == [
+        (100, first), (101, first), (102, second), (103, second), (104, third), (105, third)]
+
+
+def test_final_classifications(updater, source, results):
+    def only(number):
+        return [RaceResult("Rider {}".format(number), "Team", 1), RaceResult("Rider 0", "Team", 2)]
+
+    source.final_overall.return_value = results(*range(1, 29))
+    source.final_points.return_value = only(1)
+    source.final_youth.return_value = only(2)
+    source.final_mountains.return_value = only(3)
+    source.final_team.return_value = only(7)[:1]  # of Team 0: riders 0 to 7
+
+    items = points_of(updater.get_gc_points(source, 0))
+
+    assert items == [
+        *((100 + i, points) for i, points in enumerate(points_per_result.FINAL_GC)),
+        (101, points_per_result.FINAL_GREEN[0]), (102, points_per_result.FINAL_YOUTH[0]),
+        (103, points_per_result.FINAL_KOM[0]),
+        *((100 + i, points_per_result.FINAL_TEAMS[0]) for i in range(8)),
+        (105, points_per_result.FINAL_FIRST_BASQUE[0]),  # and not the other one, who is 10th
+    ]
+
+
+@pytest.mark.parametrize("riders, problem", [((), "got nothing"), ((1, 9), "got Team 0 and Team 1")])
+def test_winning_team_has_to_be_one(updater, competition, riders, problem):
+    team = [RaceResult("Rider {}".format(i), "", 1) for i in riders]
+    with pytest.raises(IncompleteResultsException, match=problem):
+        updater.get_teams_points(competition, team)
 
 
 # ---- get_points_for_results ----------------------------------------------
 
-def test_points_follow_position(updater, results):
-    updater.riders_db.get_rider_ids_from_names.return_value = {"Rider 0": 10, "Rider 1": 11, "Rider 2": 12}
+def test_points_follow_position(updater, competition, results):
+    items = updater.get_points_for_results(competition, results(1, 2, 3), 7, [50, 25, 5], "stage")
 
-    items = updater.get_points_for_results(results(1, 2, 3), 7, [50, 25, 5], "stage")
-
-    assert [(i.rider_id, i.stage, i.points) for i in items] == [(10, 7, 50), (11, 7, 25), (12, 7, 5)]
-    updater.riders_db.get_rider_ids_from_names.assert_called_once()  # one batch query
+    assert [(i.rider_id, i.stage, i.points) for i in items] == [(100, 7, 50), (101, 7, 25), (102, 7, 5)]
+    updater.riders_db.get_riders_by_competition.assert_called_once()  # one query for all of them
 
 
-def test_unknown_rider_aborts_instead_of_dropping_points(updater, results):
-    updater.riders_db.get_rider_ids_from_names.return_value = {"Rider 0": 10}
+def test_unknown_rider_aborts_instead_of_dropping_points(updater, competition):
+    results = [RaceResult("Rider 0", "Team", 1), RaceResult("Nobody KNOWN", "Team", 2)]
+    with pytest.raises(RiderNotFoundException, match="Nobody KNOWN"):
+        updater.get_points_for_results(competition, results, 7, [50, 25], "stage")
 
-    with pytest.raises(RiderNotFoundException, match="Rider 1"):
-        updater.get_points_for_results(results(1, 2), 7, [50, 25], "stage")
 
-
-# ---- PCSRaceResult.from_custom_scraper_model ------------------------------
-
-def test_scraped_row_is_parsed_and_non_numeric_rank_becomes_a_rejected_sentinel(updater):
-    finished = PCSRaceResult.from_custom_scraper_model({"Rider": "POGAČAR Tadej ", "Rnk": "1"})
-    dnf = PCSRaceResult.from_custom_scraper_model({"Rider": "VAN AERT Wout", "Rnk": "DNF"})
-
-    assert (finished.name, finished.position) == ("Tadej POGAČAR", 1)
-    assert (dnf.name, dnf.position) == ("Wout VAN AERT", 999)
-    with pytest.raises(IncompleteResultsException):
-        updater.validate_results("stage", [finished, dnf], expected=2, allow_partial=True)
+def test_two_names_of_the_same_rider_abort_instead_of_scoring_twice(updater, competition):
+    results = [RaceResult("Rider 4", "Team", 1), RaceResult("4 RIDER", "Team", 2)]
+    with pytest.raises(IncompleteResultsException, match="Rider 4 and 4 RIDER are the same rider"):
+        updater.get_points_for_results(competition, results, 7, [50, 25], "stage")

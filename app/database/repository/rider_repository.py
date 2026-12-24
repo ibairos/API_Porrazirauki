@@ -141,71 +141,14 @@ class RiderRepository(object):
                 return synonym_result["id"]
             raise RiderNotFoundException("Rider not found by name: {name}".format(name=rider_name))
 
-    def get_rider_ids_from_names(self, rider_names: list[str]) -> dict[str, int]:
-        """Resolve many rider names to rider ids in one shot.
-
-        Preserves the lookup order of get_rider_id_from_name: preferred names
-        win over synonyms. Duplicate input names collapse into a single
-        dictionary entry. Names that can't be resolved are simply absent from
-        the returned dict — callers decide whether to raise
-        RiderNotFoundException (PointUpdater does, preserving BUG-001
-        semantics).
-        """
-        # dict.fromkeys preserves first-seen order (Python 3.7+); using a
-        # plain set leaves ordering undefined, which makes slow-query logs
-        # noisy and can hurt plan-cache reuse on subsequent invocations.
-        unique_names = list(dict.fromkeys(name for name in rider_names if name))
-        if not unique_names:
-            return {}
-        placeholders = ", ".join(["%s"] * len(unique_names))
-        result: dict[str, int] = {}
+    def get_synonyms(self) -> dict[int, list[str]]:
+        """Every synonym, by rider_names.id."""
         with self.connection.cursor() as cursor:
-            preferred_sql = (
-                "SELECT rider_names.name AS name, riders.id AS id "
-                "FROM riders JOIN rider_names ON riders.rider_name_id = rider_names.id "
-                f"WHERE rider_names.name IN ({placeholders})"
-            )
-            cursor.execute(preferred_sql, tuple(unique_names))
+            cursor.execute("SELECT preferred_name_id, synonym FROM rider_name_synonyms")
+            synonyms: dict[int, list[str]] = {}
             for row in cursor.fetchall():
-                result[row["name"]] = row["id"]
-            unresolved = [name for name in unique_names if name not in result]
-            if unresolved:
-                synonym_placeholders = ", ".join(["%s"] * len(unresolved))
-                synonym_sql = (
-                    "SELECT rider_name_synonyms.synonym AS name, riders.id AS id "
-                    "FROM riders "
-                    "JOIN rider_names ON riders.rider_name_id = rider_names.id "
-                    "JOIN rider_name_synonyms "
-                    "  ON rider_names.id = rider_name_synonyms.preferred_name_id "
-                    f"WHERE rider_name_synonyms.synonym IN ({synonym_placeholders})"
-                )
-                cursor.execute(synonym_sql, tuple(unresolved))
-                for row in cursor.fetchall():
-                    result.setdefault(row["name"], row["id"])
-        return result
-
-    def get_rider_from_id(self, rider_id: int) -> Rider:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
-                  "rider_names.name as name, team_names.name as team, " \
-                  "riders.country as country, riders.img as img, riders.link as link, " \
-                  "rider_inscriptions.value as value, rider_inscriptions.points as points, " \
-                  "rider_inscriptions.ideal as ideal " \
-                  "FROM riders JOIN rider_names JOIN teams JOIN team_names JOIN rider_memberships JOIN rider_inscriptions " \
-                  "ON (" \
-                  "  riders.rider_name_id=rider_names.id " \
-                  "  AND teams.team_name_id=team_names.id " \
-                  "  AND riders.id=rider_memberships.rider_id " \
-                  "  AND rider_memberships.team_id=teams.id " \
-                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
-                  ") " \
-                  "WHERE riders.id=%s"
-            cursor.execute(sql, (rider_id,))
-            db_rider = cursor.fetchone()
-            if db_rider is None:
-                raise RiderNotFoundException("Rider not found by id: {id}".format(id=rider_id))
-            else:
-                return Rider.from_db_object(db_rider)
+                synonyms.setdefault(row["preferred_name_id"], []).append(row["synonym"])
+            return synonyms
 
     def register_rider_for_competition(self, membership_id: int, rider_value: float) -> None:
         with self.connection.cursor() as cursor:

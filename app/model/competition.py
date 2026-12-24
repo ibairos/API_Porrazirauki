@@ -27,8 +27,10 @@ class Competition(object):
             "logoUrl": self.logo_url
         }
 
-    def get_pcs_competition_code(self) -> str:
-        return self.code.replace("_", "-").replace("-{year}".format(year=self.year), "")
+    @property
+    def race(self) -> str:
+        """The code without the year: "tour_de_france"."""
+        return self.code.replace("_{}".format(self.year), "")
 
     @staticmethod
     def from_db_object(db_object: dict) -> Competition:

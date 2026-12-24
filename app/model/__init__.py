@@ -4,9 +4,7 @@ from .league import League
 from .rider import Rider
 from .team import Team
 from .all_lineups_item import AllLineupsItem
-from .pcs_team import PCSTeam
-from .pcs_rider import PCSRider
-from .pcs_race_result import PCSRaceResult
+from .race_result import RaceResult
 from .points_item import PointsItem
 from .stage_type import StageType
 from .question_state import QuestionState

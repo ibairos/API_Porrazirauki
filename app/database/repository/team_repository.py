@@ -110,15 +110,6 @@ class TeamRepository(object):
                 return result["id"]
             raise RiderMembershipNotFoundException()
 
-    def get_rider_ids_from_membership(self, team_id: int, competition_code: str) -> list[int]:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT rider_id FROM rider_memberships " \
-                  "WHERE " \
-                  " team_id=%s " \
-                  " AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (team_id, competition_code))
-            return list(map(lambda r: r["rider_id"], cursor.fetchall()))
-
     def get_missing_synonyms(self, team_names: list[str], competition_code: str) -> list[TeamAndSynonyms]:
         team_synonyms = list()
         competition_year: int = self.competition_repository.get_competition(competition_code).year

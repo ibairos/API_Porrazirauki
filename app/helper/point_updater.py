@@ -1,13 +1,11 @@
 from app.database import transaction
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException
-from app.database.repository.pcs_repository import PCSRepository
-from app.database.repository.pcs_repository_custom import PCSRepositoryCustom
+from app.database.repository.exception import IncompleteResultsException
 from app.database.repository.point_repository import PointRepository
 from app.database.repository.rider_repository import RiderRepository
-from app.database.repository.team_repository import TeamRepository
-from app.model import Competition, StageType, PCSRaceResult, PointsItem, Rider
+from app.model import Competition, StageType, RaceResult, PointsItem
 from app.common import points_per_result
+from app.results import ResultsSource, RiderFinder, results_source
 from app.utils import fetch_ideal_team
 from app.utils.logger import Logger
 
@@ -15,18 +13,16 @@ from app.utils.logger import Logger
 class PointUpdater(object):
     def __init__(self):
         self.points_db = PointRepository()
-        self.results_db = PCSRepositoryCustom()
-        self.alternate_results_db = PCSRepository()
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
-        self.teams_db = TeamRepository()
+        self.finders: dict[str, RiderFinder] = {}
         self.logger = Logger(__name__)
 
     def update(self, competition_code: str, stage: int, is_ttt: bool, use_alternate_source: bool,
                allow_partial: bool = False) -> None:
-        """Scrape, validate and write one stage's points as a single unit.
+        """Read, validate and write one stage's points as a single unit.
 
-        Scraping and validation happen first and touch no rows, so an
+        Reading and validation happen first and touch no rows, so an
         unusable results page aborts before anything is written. The writes
         then run inside one transaction: either the points, the recomputed
         totals, the ideal team and last_stage all land, or none of them do.
@@ -36,15 +32,16 @@ class PointUpdater(object):
         failed run safe.
         """
         competition: Competition = self.comp_db.get_competition(competition_code)
+        source = results_source(competition, use_alternate_source)
         stage_type = self.get_stage_type(competition, stage, is_ttt)
         if stage_type == StageType.NORMAL:
-            points = self.get_stage_points(competition, stage, use_alternate_source, allow_partial)
+            points = self.get_stage_points(source, stage, allow_partial)
         elif stage_type == StageType.LAST:
-            points = self.get_last_stage_points(competition, stage, use_alternate_source, allow_partial)
+            points = self.get_last_stage_points(source, stage, allow_partial)
         elif stage_type == StageType.GC:
-            points = self.get_gc_points(competition, stage, use_alternate_source, allow_partial)
+            points = self.get_gc_points(source, stage, allow_partial)
         elif stage_type == StageType.TTT:
-            points = self.get_stage_ttt_points(competition, stage, use_alternate_source, allow_partial)
+            points = self.get_stage_ttt_points(source, stage, allow_partial)
         else:
             points = []
         if not points:
@@ -53,7 +50,7 @@ class PointUpdater(object):
             # allow_partial (strict validation raises first); use
             # DELETE /points/<comp>/<stage> if erasing is what's wanted.
             raise IncompleteResultsException(
-                "No points scraped for {code} stage {stage}; refusing to clear the "
+                "No points found for {code} stage {stage}; refusing to clear the "
                 "stage. Nothing was written.".format(code=competition.code, stage=stage))
         self.logger.info("Writing %d points rows for %s stage %s (%s)",
                          len(points), competition.code, stage, stage_type.name)
@@ -72,84 +69,63 @@ class PointUpdater(object):
             self.points_db.update_points(competition_code)
             self.update_ideal_team(competition_code)
 
-    def get_stage_points(self, competition: Competition, stage: int, use_alternate_source: bool,
-                         allow_partial: bool = False) -> list[PointsItem]:
-        source = self.alternate_results_db if use_alternate_source else self.results_db
-        stage_points = self.get_points_for_results(
-            source.get_stage_results(competition, stage), stage, points_per_result.STAGE_NORMAL,
-            "stage", allow_partial=allow_partial)
-        stage_gc_points = self.get_points_for_results(
-            source.get_stage_gc_results(competition, stage), stage, points_per_result.STAGE_GC,
-            "stageGc", allow_partial=allow_partial)
-        return [*stage_points, *stage_gc_points]
+    def get_stage_points(self, source: ResultsSource, stage: int, allow_partial: bool = False) -> list[PointsItem]:
+        return [*self.get_last_stage_points(source, stage, allow_partial),
+                *self.get_overall_points(source, stage, allow_partial)]
 
-    def get_last_stage_points(self, competition: Competition, stage: int, use_alternate_source: bool,
+    def get_last_stage_points(self, source: ResultsSource, stage: int,
                               allow_partial: bool = False) -> list[PointsItem]:
-        source = self.alternate_results_db if use_alternate_source else self.results_db
-        stage_points = self.get_points_for_results(
-            source.get_stage_results(competition, stage), stage, points_per_result.STAGE_NORMAL,
-            "stage", allow_partial=allow_partial)
-        return [*stage_points]
+        """Without the overall, which scores with the final classifications."""
+        return self.get_points_for_results(
+            source.competition, source.stage(stage)[:len(points_per_result.STAGE_NORMAL)], stage,
+            points_per_result.STAGE_NORMAL, "stage", allow_partial=allow_partial)
 
-    def get_stage_ttt_points(self, competition: Competition, stage: int, use_alternate_source: bool,
+    def get_overall_points(self, source: ResultsSource, stage: int, allow_partial: bool = False) -> list[PointsItem]:
+        return self.get_points_for_results(
+            source.competition, source.overall(stage)[:len(points_per_result.STAGE_GC)], stage,
+            points_per_result.STAGE_GC, "stageGc", allow_partial=allow_partial)
+
+    def get_stage_ttt_points(self, source: ResultsSource, stage: int,
                              allow_partial: bool = False) -> list[PointsItem]:
-        source = self.alternate_results_db if use_alternate_source else self.results_db
+        best_teams = [rider for rider in source.team_time_trial(stage)
+                      if rider.position <= len(points_per_result.STAGE_TTT)]
         # Grouped: every rider of a team shares that team's stage position, so
         # positions repeat by design.
         stage_points = self.get_points_for_results(
-            source.get_stage_ttt_results(competition, stage), stage, points_per_result.STAGE_TTT,
+            source.competition, best_teams, stage, points_per_result.STAGE_TTT,
             "stageTtt", grouped=True, allow_partial=allow_partial)
-        stage_gc_points = self.get_points_for_results(
-            source.get_stage_gc_results(competition, stage), stage, points_per_result.STAGE_GC,
-            "stageGc", allow_partial=allow_partial)
-        return [*stage_points, *stage_gc_points]
+        return [*stage_points, *self.get_overall_points(source, stage, allow_partial)]
 
-    def get_gc_points(self, competition: Competition, stage: int, use_alternate_source: bool,
-                      allow_partial: bool = False) -> list[PointsItem]:
-        source = self.alternate_results_db if use_alternate_source else self.results_db
-        final_gc_results = source.get_final_gc_results(competition)
-        final_gc_points = self.get_points_for_results(
-            final_gc_results[0:len(points_per_result.FINAL_GC)], stage, points_per_result.FINAL_GC,
-            "finalGc", allow_partial=allow_partial)
-        final_green_points = self.get_points_for_results(
-            source.get_final_points_results(competition), stage, points_per_result.FINAL_GREEN,
-            "finalGreen", allow_partial=allow_partial)
-        final_youth_points = self.get_points_for_results(
-            source.get_final_youth_results(competition), stage, points_per_result.FINAL_YOUTH,
-            "finalYouth", allow_partial=allow_partial)
-        final_kom_points = self.get_points_for_results(
-            source.get_final_kom_results(competition), stage, points_per_result.FINAL_KOM,
-            "finalKom", allow_partial=allow_partial)
-        teams_results = source.get_final_teams_results(competition)
-        self.validate_results("finalTeams", teams_results, len(points_per_result.FINAL_TEAMS),
-                              allow_partial=allow_partial)
-        if teams_results:
-            final_teams_points = self.get_teams_points(teams_results[0], competition)
-        else:
-            # Only reachable with allow_partial: validate_results raises otherwise.
-            self.logger.warning("No final team results for %s; skipping team points.", competition.code)
-            final_teams_points = []
-        final_first_basque_points = self.get_first_basque_points(final_gc_results)
-        return [*final_gc_points, *final_green_points, *final_youth_points, *final_kom_points,
-                *final_teams_points, *final_first_basque_points]
+    def get_gc_points(self, source: ResultsSource, stage: int, allow_partial: bool = False) -> list[PointsItem]:
+        overall = source.final_overall()
+        items: list[PointsItem] = []
+        for name, results, points in (
+                ("finalGc", overall, points_per_result.FINAL_GC),
+                ("finalGreen", source.final_points(), points_per_result.FINAL_GREEN),
+                ("finalYouth", source.final_youth(), points_per_result.FINAL_YOUTH),
+                ("finalKom", source.final_mountains(), points_per_result.FINAL_KOM)):
+            items += self.get_points_for_results(
+                source.competition, results[:len(points)], stage, points, name, allow_partial=allow_partial)
+        items += self.get_teams_points(source.competition, source.final_team(), allow_partial)
+        items += self.get_first_basque_points(source.competition, overall)
+        return items
 
-    def validate_results(self, name: str, results: list[PCSRaceResult], expected: int,
+    def validate_results(self, name: str, results: list[RaceResult], expected: int,
                          grouped: bool = False, allow_partial: bool = False) -> None:
         """Assert a classification awarded every one of its points slots.
 
-        The scraper reports upstream trouble (404, timeout, rate limit,
-        changed markup) as an empty or short row list rather than an error, so
-        without this check a broken classification silently contributed zero
-        points to a run that still answered 200. One check covers four
-        failure shapes:
+        A results site that changes its page can leave a classification empty
+        or short without any error, and without this check it would silently
+        contribute zero points to a run that still answered 200. One check
+        covers four failure shapes:
 
-        * nothing scraped at all;
+        * nothing found at all;
         * a partially parsed table (fewer rows than there are points slots);
-        * duplicate positions, e.g. two PCS tables accidentally merged into
-          one result list;
-        * the position-999 sentinel ``PCSRaceResult`` assigns to a
-          non-numeric rank, which used to either crash on the points lookup
-          or displace a real result out of the scored slice.
+        * duplicate positions, e.g. two tables accidentally merged into one
+          result list;
+        * the position 999 of a rank that isn't a number, which would either
+          crash on the points lookup or displace a real result out of the
+          scored slice.
 
         ``grouped`` allows repeated positions (TTT, where a whole team shares
         one position). ``allow_partial`` accepts a short-but-clean top-k (or
@@ -165,10 +141,10 @@ class PointUpdater(object):
         if not results:
             if allow_partial:
                 self.logger.warning(
-                    "Results for %s: nothing scraped; skipping it because "
+                    "Results for %s: nothing found; skipping it because "
                     "allowPartialResults is set.", name)
                 return
-            problem = "nothing scraped"
+            problem = "nothing found"
         elif (distinct if grouped else positions) != list(range(1, awarded + 1)):
             problem = "positions are not a clean 1..N sequence"
         elif awarded > expected:
@@ -183,47 +159,56 @@ class PointUpdater(object):
                 name=name, problem=problem, count=len(results), awarded=awarded,
                 expected=expected, positions=positions))
 
-    def get_points_for_results(self, results: list[PCSRaceResult], stage: int, points: list[int],
-                               name: str, grouped: bool = False,
+    def get_points_for_results(self, competition: Competition, results: list[RaceResult], stage: int,
+                               points: list[int], name: str, grouped: bool = False,
                                allow_partial: bool = False) -> list[PointsItem]:
-        """Build PointsItem for each result, resolving rider ids in a single batch query.
+        """Build PointsItem for each result.
 
-        Validates the classification first (see ``validate_results``), then
-        preserves BUG-001 semantics: if any rider name can't be resolved we
-        raise RiderNotFoundException so the caller aborts the scrape round
-        instead of silently dropping points.
+        Validates the classification first (see ``validate_results``). A name
+        that isn't one of the competition's riders raises, so the caller
+        aborts the round instead of silently dropping points.
         """
         self.validate_results(name, results, len(points), grouped=grouped, allow_partial=allow_partial)
-        if not results:
-            return []
-        name_to_id = self.riders_db.get_rider_ids_from_names([r.name for r in results])
         items: list[PointsItem] = []
+        names: dict[int, str] = {}
         for result in results:
             self.logger.info(result.get_external_model())
-            total_points: int = points[result.position - 1]
-            rider_id = name_to_id.get(result.name)
-            if rider_id is None:
-                raise RiderNotFoundException("Rider not found by name: {name}".format(name=result.name))
-            items.append(PointsItem(rider_id, stage, total_points))
+            rider_id = self.get_rider_finder(competition).find(result.name).rider_id
+            if rider_id in names:
+                raise IncompleteResultsException(
+                    "{}: {} and {} are the same rider here. Nothing was written.".format(
+                        name, names[rider_id], result.name))
+            names[rider_id] = result.name
+            items.append(PointsItem(rider_id, stage, points[result.position - 1]))
         return items
 
-    def get_teams_points(self, team_result: PCSRaceResult, competition: Competition) -> list[PointsItem]:
-        team_id = self.teams_db.get_team_id_from_name_and_year(team_result.name, competition.year)
-        rider_ids = self.teams_db.get_rider_ids_from_membership(team_id, competition.code)
-        return list(map(lambda rid: PointsItem(rid, 0, points_per_result.FINAL_TEAMS[0]), rider_ids))
-
-    def get_first_basque_points(self, results: list[PCSRaceResult]) -> list[PointsItem]:
-        if not results:
+    def get_teams_points(self, competition: Competition, team_riders: list[RaceResult],
+                         allow_partial: bool = False) -> list[PointsItem]:
+        """Points for every rider of the winning team, given some of them."""
+        if not team_riders and allow_partial:
+            self.logger.warning("No winning team for %s; skipping team points.", competition.code)
             return []
-        name_to_id = self.riders_db.get_rider_ids_from_names([r.name for r in results])
+        finder = self.get_rider_finder(competition)
+        teams = {finder.find(rider.name).team for rider in team_riders}
+        if len(teams) != 1:
+            raise IncompleteResultsException(
+                "finalTeams: expected the riders of one team and got {}. Nothing was written.".format(
+                    " and ".join(sorted(teams)) or "nothing"))
+        return [PointsItem(rider.rider_id, 0, points_per_result.FINAL_TEAMS[0])
+                for rider in finder.riders if rider.team in teams]
+
+    def get_first_basque_points(self, competition: Competition, results: list[RaceResult]) -> list[PointsItem]:
         for result in results:
-            rider_id = name_to_id.get(result.name)
-            if rider_id is None:
-                raise RiderNotFoundException("Rider not found by name: {name}".format(name=result.name))
-            rider: Rider = self.riders_db.get_rider_from_id(rider_id)
+            rider = self.get_rider_finder(competition).find(result.name)
             if rider.country == "Basque Country":
-                return [PointsItem(rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
+                return [PointsItem(rider.rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
         return []
+
+    def get_rider_finder(self, competition: Competition) -> RiderFinder:
+        if competition.code not in self.finders:
+            self.finders[competition.code] = RiderFinder(
+                self.riders_db.get_riders_by_competition(competition.code), self.riders_db.get_synonyms())
+        return self.finders[competition.code]
 
     def update_ideal_team(self, competition_code: str) -> None:
         riders = self.riders_db.get_riders_by_competition(competition_code)

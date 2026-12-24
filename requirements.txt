@@ -9,8 +9,5 @@ python-dotenv>=1.2,<2
 pyjarowinkler>=2.1.1,<4
 gunicorn>=23.0
 firebase-admin>=7.0,<8
-procyclingstats>=0.2.8
-# procyclingstats imports selectolax's Modest parser, removed in selectolax 1.0.
-selectolax<1.0
-scrapy>=2.13
-crochet>=2.1.1
+requests>=2.32,<3
+selectolax>=0.4,<2
