@@ -16,10 +16,12 @@ class PointUpdater(object):
         self.comp_db = CompetitionRepository()
         self.riders_db = RiderRepository()
         self.finders: dict[str, RiderFinder] = {}
+        # Names in scoring positions that aren't in the competition.
+        self.outsiders: list[str] = []
         self.logger = Logger(__name__)
 
     def update(self, competition_code: str, stage: int, is_ttt: bool, use_alternate_source: bool,
-               allow_partial: bool = False) -> None:
+               allow_partial: bool = False) -> list[str]:
         """Read, validate and write one stage's points as a single unit.
 
         Reading and validation happen first and touch no rows, so an
@@ -30,7 +32,11 @@ class PointUpdater(object):
         Re-running the same stage replaces its points instead of adding to
         them (see ``delete_points`` below), which makes a retry after a
         failed run safe.
+
+        Returns the riders whose points go to nobody because they aren't in
+        the competition.
         """
+        self.outsiders = []
         competition: Competition = self.comp_db.get_competition(competition_code)
         source = results_source(competition, use_alternate_source)
         stage_type = self.get_stage_type(competition, stage, is_ttt)
@@ -63,6 +69,7 @@ class PointUpdater(object):
             self.comp_db.set_last_stage(competition.code, stage)
             self.points_db.update_points(competition.code)
             self.update_ideal_team(competition.code)
+        return list(dict.fromkeys(self.outsiders))
 
     def refresh(self, competition_code: str) -> None:
         with transaction():
@@ -165,21 +172,26 @@ class PointUpdater(object):
         """Build PointsItem for each result.
 
         Validates the classification first (see ``validate_results``). A name
-        that isn't one of the competition's riders raises, so the caller
-        aborts the round instead of silently dropping points.
+        that nobody has raises, so the caller aborts the round instead of
+        silently dropping points. A known rider who isn't in the competition
+        is skipped and noted in ``outsiders``.
         """
         self.validate_results(name, results, len(points), grouped=grouped, allow_partial=allow_partial)
         items: list[PointsItem] = []
         names: dict[int, str] = {}
         for result in results:
             self.logger.info(result.get_external_model())
-            rider_id = self.get_rider_finder(competition).find(result.name).rider_id
-            if rider_id in names:
+            rider = self.get_rider_finder(competition).find(result.name)
+            if rider is None:
+                self.logger.warning("%s: %s isn't in %s", name, result.name, competition.code)
+                self.outsiders.append(result.name)
+                continue
+            if rider.rider_id in names:
                 raise IncompleteResultsException(
                     "{}: {} and {} are the same rider here. Nothing was written.".format(
-                        name, names[rider_id], result.name))
-            names[rider_id] = result.name
-            items.append(PointsItem(rider_id, stage, points[result.position - 1]))
+                        name, names[rider.rider_id], result.name))
+            names[rider.rider_id] = result.name
+            items.append(PointsItem(rider.rider_id, stage, points[result.position - 1]))
         return items
 
     def get_teams_points(self, competition: Competition, team_riders: list[RaceResult],
@@ -189,7 +201,7 @@ class PointUpdater(object):
             self.logger.warning("No winning team for %s; skipping team points.", competition.code)
             return []
         finder = self.get_rider_finder(competition)
-        teams = {finder.find(rider.name).team for rider in team_riders}
+        teams = {rider.team for rider in (finder.find(result.name) for result in team_riders) if rider}
         if len(teams) != 1:
             raise IncompleteResultsException(
                 "finalTeams: expected the riders of one team and got {}. Nothing was written.".format(
@@ -198,16 +210,18 @@ class PointUpdater(object):
                 for rider in finder.riders if rider.team in teams]
 
     def get_first_basque_points(self, competition: Competition, results: list[RaceResult]) -> list[PointsItem]:
+        """The first one of the competition's riders."""
         for result in results:
             rider = self.get_rider_finder(competition).find(result.name)
-            if rider.country == "Basque Country":
+            if rider and rider.country == "Basque Country":
                 return [PointsItem(rider.rider_id, 0, points_per_result.FINAL_FIRST_BASQUE[0])]
         return []
 
     def get_rider_finder(self, competition: Competition) -> RiderFinder:
         if competition.code not in self.finders:
             self.finders[competition.code] = RiderFinder(
-                self.riders_db.get_riders_by_competition(competition.code), self.riders_db.get_synonyms())
+                self.riders_db.get_riders_by_competition(competition.code), self.riders_db.get_synonyms(),
+                self.riders_db.get_all_rider_entities())
         return self.finders[competition.code]
 
     def update_ideal_team(self, competition_code: str) -> None:

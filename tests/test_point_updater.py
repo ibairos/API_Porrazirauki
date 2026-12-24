@@ -17,6 +17,7 @@ from app.model import RaceResult, Rider, StageType
 from app.results import ResultsSource
 
 REPOSITORIES = ["PointRepository", "CompetitionRepository", "RiderRepository"]
+OUTSIDER = "Late REPLACEMENT"  # rides the race, but isn't in the game's
 
 
 @pytest.fixture
@@ -35,9 +36,12 @@ def updater(mocker, competition, source):
     updater = PointUpdater()
     updater.comp_db.get_competition.return_value = competition
     updater.riders_db.get_synonyms.return_value = {}
-    updater.riders_db.get_riders_by_competition.return_value = [
+    riders = [
         Rider(100 + i, "Rider {}".format(i), "Team {}".format(i // 8), 1, 0, i,
               "Basque Country" if i in (5, 9) else "Spain", "", "", rider_name_id=i) for i in range(30)]
+    updater.riders_db.get_riders_by_competition.return_value = riders
+    updater.riders_db.get_all_rider_entities.return_value = [
+        *riders, Rider(200, OUTSIDER, None, None, None, None, "Basque Country", "", "", rider_name_id=200)]
     return updater
 
 
@@ -174,6 +178,23 @@ def test_update_writes_in_order_inside_one_unit(updater, competition, source, re
                                 *((100 + i, points) for i, points in enumerate(points_per_result.STAGE_GC))]
 
 
+def test_update_tells_who_scored_without_being_in_the_competition(updater, competition, source, results):
+    first, second, *others = results(*range(1, 30))
+    source.stage.return_value = [first, RaceResult(OUTSIDER, "Team", 2), *others]
+    source.overall.return_value = [RaceResult(OUTSIDER, "Team", 1), second, *others]
+
+    assert updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False) == [OUTSIDER]
+
+    # Nobody gets those points: the others keep the ones of their position.
+    added = points_of(updater.points_db.add_points.call_args.args[0])
+    assert added[:2] == [(100, points_per_result.STAGE_NORMAL[0]), (102, points_per_result.STAGE_NORMAL[2])]
+    assert len(added) == len(points_per_result.STAGE_NORMAL) + len(points_per_result.STAGE_GC) - 2
+
+    # And the next update starts from scratch.
+    source.stage.return_value = source.overall.return_value = results(*range(1, 30))
+    assert updater.update(competition.code, 6, is_ttt=False, use_alternate_source=False) == []
+
+
 # ---- each kind of stage ---------------------------------------------------
 
 def test_last_stage_scores_without_the_overall(updater, source, results):
@@ -213,6 +234,14 @@ def test_final_classifications(updater, source, results):
         *((100 + i, points_per_result.FINAL_TEAMS[0]) for i in range(8)),
         (105, points_per_result.FINAL_FIRST_BASQUE[0]),  # and not the other one, who is 10th
     ]
+
+
+def test_the_bonuses_skip_who_is_not_in_the_competition(updater, competition):
+    names = [RaceResult(name, "", 1) for name in (OUTSIDER, "Rider 5", "Rider 9")]
+
+    assert points_of(updater.get_first_basque_points(competition, names)) == [
+        (105, points_per_result.FINAL_FIRST_BASQUE[0])]
+    assert [i.rider_id for i in updater.get_teams_points(competition, names[:2])] == list(range(100, 108))
 
 
 @pytest.mark.parametrize("riders, problem", [((), "got nothing"), ((1, 9), "got Team 0 and Team 1")])

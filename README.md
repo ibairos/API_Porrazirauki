@@ -253,7 +253,10 @@ procedure pattern.
   competition, and accepts an extra surname or middle name if that leaves one
   rider. Anything else raises `RiderNotFoundException`, so the run aborts
   rather than silently dropping points. Nicknames ("Eddie" for "Edward") need
-  a synonym, once.
+  a synonym, once. A rider who races without being in the competition, like a
+  last-minute replacement, is recognized by the exact name (or a synonym) if
+  it is in `riders`: those points go to nobody, and the response lists the
+  name in `notInCompetition`.
 
 - **Points writes are all-or-nothing.** The sources raise when a site
   can't be read or the race isn't over, and

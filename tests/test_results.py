@@ -41,9 +41,11 @@ def site(monkeypatch):
 
 # ---- RiderFinder ----------------------------------------------------------
 
-def finder(*riders, synonyms=None):
-    return RiderFinder([Rider(i, name, "Team", 1, 0, i, "Spain", "", "", rider_name_id=100 + i)
-                        for i, name in enumerate(riders)], synonyms or {})
+def finder(*riders, synonyms=None, others=()):
+    """``riders`` are in the game's race, with ids from 0; ``others`` only known."""
+    everyone = [Rider(i, name, "Team", 1, 0, i, "Spain", "", "", rider_name_id=100 + i)
+                for i, name in enumerate((*riders, *others))]
+    return RiderFinder(everyone[:len(riders)], synonyms or {}, everyone)
 
 
 @pytest.mark.parametrize("game, source", [
@@ -65,6 +67,29 @@ def test_the_same_name_wins_over_a_longer_one():
 def test_a_synonym_finds_the_rider():
     riders = finder("Eddie DUNBAR", synonyms={100: ["Edward DUNBAR"]})
     assert riders.find("DUNBAR Edward").name == "Eddie DUNBAR"
+
+
+@pytest.mark.parametrize("name", [
+    "VAN ASBROECK Tom",     # although it's also a (wrong) synonym of a rider of the game
+    "VAN ASBROECK Thomas",  # a synonym of the right one
+    "Simon YATES",          # although Simon Philip YATES rides it
+])
+def test_a_rider_who_is_not_in_the_game_is_nobody_else(name):
+    riders = finder("Cian UIJTDEBROEKS", "Simon Philip YATES", others=["Tom VAN ASBROECK", "Simon YATES"],
+                    synonyms={100: ["Tom Van ASBROECK"], 102: ["Thomas VAN ASBROECK"]})
+    assert riders.find(name) is None
+
+
+def test_the_riders_of_the_game_win_over_the_others():
+    riders = finder("Eddie DUNBAR", "Rodrigo ÁLVAREZ", others=["Edward DUNBAR SMITH", "Rodrigo ALVAREZ", "Ed DUNBAR"],
+                    synonyms={100: ["Edward DUNBAR"], 104: ["Edward DUNBAR"]})
+    assert riders.find("Rodrigo ALVAREZ").rider_id == 1  # the same name
+    assert riders.find("Edward DUNBAR").rider_id == 0    # the same synonym
+
+
+def test_a_name_like_that_of_a_rider_who_is_not_in_the_game_is_refused():
+    with pytest.raises(RiderNotFoundException, match="not found by name: Juan GARCÍA"):
+        finder("Simon YATES", others=["Juan GARCÍA PÉREZ"]).find("Juan GARCÍA")
 
 
 @pytest.mark.parametrize("name, problem", [

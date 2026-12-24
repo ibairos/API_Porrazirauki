@@ -1,3 +1,5 @@
+import json
+
 from flask import request
 from flask_restful import Resource, reqparse
 
@@ -35,8 +37,8 @@ class Points(Resource):
         allow_partial = bool(request.json.get("allowPartialResults", False))
 
         # update() owns the whole write, refresh included, in one transaction.
-        self.updater.update(competition_code, stage, is_ttt, use_alternate_source, allow_partial)
-        return self.utils.success_response()
+        outsiders = self.updater.update(competition_code, stage, is_ttt, use_alternate_source, allow_partial)
+        return self.utils.success_response(json.dumps({"notInCompetition": outsiders}))
 
     def post(self, competition_code: str):
         args = parser.parse_args()

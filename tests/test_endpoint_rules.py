@@ -13,6 +13,7 @@ from app.endpoints.answers import answers as answers_module
 from app.endpoints.auth import sign_in as sign_in_module, sign_out as sign_out_module, sign_up as sign_up_module
 from app.endpoints.leagues import leagues as leagues_module, memberships as memberships_module
 from app.endpoints.lineups import lineups as lineups_module
+from app.endpoints.points import points as points_module
 from app.model import Answer, Competition, Question, QuestionState, Rider
 
 HEADERS = {"x-auth-token": "token"}
@@ -160,6 +161,20 @@ def test_picks_are_private_until_the_race_starts(client, api, url):
 
     api.set_state("STARTED")
     assert client.get(url, headers=HEADERS).status_code == 200
+
+
+# ---- PUT /points -----------------------------------------------------------
+
+def test_scoring_a_stage_tells_who_is_not_in_the_game(client, api, mocker):
+    mocker.patch.object(points_module, "PointRepository", autospec=True)
+    updater = mocker.patch.object(points_module, "PointUpdater", autospec=True).return_value
+    updater.update.return_value = ["Late REPLACEMENT"]
+    api.auth.admin_user.return_value = True
+
+    response = client.put("/points/tour/7", json={"useAlternateSource": True}, headers=HEADERS)
+
+    assert response.get_json() == {"notInCompetition": ["Late REPLACEMENT"]}
+    updater.update.assert_called_once_with("tour", 7, False, True, False)
 
 
 # ---- sign-in and sign-up ---------------------------------------------------
