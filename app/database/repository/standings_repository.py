@@ -51,6 +51,8 @@ class StandingsRepository(object):
                 penalty_points=penalty_points,
                 answered_questions=answered_count > 0,
                 complete_lineup=int(row["rider_count"] or 0) >= points_per_result.RIDERS_PER_LINEUP,
+                user_membership_id=row["user_membership_id"],
+                uid=row["uid"],
             ))
 
         for items in standings.values():
@@ -67,6 +69,7 @@ class StandingsRepository(object):
             "       um.id AS user_membership_id, "
             "       um.user_id AS user_id, "
             "       users.name AS username, "
+            "       users.uid AS uid, "
             "       COALESCE(SUM(ri.points), 0) AS lineup_points, "
             "       COALESCE(SUM(ri.value), 0)  AS lineup_value, "
             "       COUNT(rp.id) AS rider_count, "
@@ -79,7 +82,7 @@ class StandingsRepository(object):
             "JOIN rider_inscriptions ri ON ri.id = rp.rider_inscription_id "
             "JOIN competitions c ON c.id = rp.competition_id "
             "WHERE um.league_id = %s {only_competition}"
-            "GROUP BY c.code, um.id, um.user_id, users.name",
+            "GROUP BY c.code, um.id, um.user_id, users.name, users.uid",
             [league_id], competition_code)
 
     def _get_question_totals(self, league_id: int, competition_code: Optional[str]) -> dict[tuple[str, int], tuple[int, int]]:

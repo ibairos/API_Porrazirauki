@@ -14,7 +14,8 @@ from app.endpoints.auth import sign_in as sign_in_module, sign_out as sign_out_m
 from app.endpoints.leagues import leagues as leagues_module, memberships as memberships_module
 from app.endpoints.lineups import lineups as lineups_module
 from app.endpoints.points import points as points_module
-from app.model import Answer, Competition, Question, QuestionState, Rider
+from app.endpoints.standings import standings as standings_module
+from app.model import AllLineupsItem, Answer, Competition, Question, QuestionState, Rider, StandingsItem
 
 HEADERS = {"x-auth-token": "token"}
 LINEUP_URL = "/lineups/tour/7"
@@ -161,6 +162,24 @@ def test_picks_are_private_until_the_race_starts(client, api, url):
 
     api.set_state("STARTED")
     assert client.get(url, headers=HEADERS).status_code == 200
+
+
+def test_standings_mark_your_own_row_and_lead_to_each_lineup(client, api, mocker):
+    def item(position, membership_id, uid):
+        return StandingsItem(position=position, user="Ane", points=0, value=150, lineup_points=0, questions_points=0,
+                             penalty_points=0, answered_questions=True, complete_lineup=True,
+                             user_membership_id=membership_id, uid=uid)
+    standings = mocker.patch.object(standings_module, "StandingsRepository", autospec=True).return_value
+    standings.get_standings.return_value = [item(1, 101, "somebody-else"), item(2, 102, "me")]
+    api.set_state("STARTED")
+    api.lineups.get_lineups.return_value = [AllLineupsItem(102, "Ane", [], 0)]
+
+    response = client.get("/standings/tour/7", headers=HEADERS)
+
+    assert [(row["membershipId"], row["mine"]) for row in response.get_json(force=True)] == [(101, False), (102, True)]
+    assert "somebody-else" not in response.text  # an account's id is nobody else's business
+    lineups = client.get(LINEUP_URL, headers=HEADERS).get_json(force=True)
+    assert [lineup["membershipId"] for lineup in lineups] == [102]
 
 
 # ---- PUT /points -----------------------------------------------------------

@@ -19,4 +19,5 @@ class Standings(Resource):
         self.utils.assert_user_in_league(uid, league_id)
         standings = self.db.get_standings(competition_code, league_id)
 
-        return self.utils.success_response(json.dumps(list(map(lambda s: s.get_external_model(), standings))))
+        return self.utils.success_response(json.dumps([
+            {**item.get_external_model(), "mine": item.uid == uid} for item in standings]))

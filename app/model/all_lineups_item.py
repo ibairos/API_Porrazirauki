@@ -12,6 +12,7 @@ class AllLineupsItem(object):
 
     def get_external_model(self) -> dict:
         return {
+            "membershipId": self.user_membership_id,
             "username": self.username,
             "riders": list(map(lambda r: r.get_external_model(), self.riders)),
             "points": self.points

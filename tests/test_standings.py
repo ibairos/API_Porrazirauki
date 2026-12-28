@@ -22,7 +22,7 @@ def standings(mocker):
 
 def lineup(code, player_id, name, points, riders=12, captain=(0, 0)):
     # A membership id that differs from the user id: penalties go by user, answers by membership.
-    return {"code": code, "user_membership_id": player_id + 100, "user_id": player_id, "username": name,
+    return {"code": code, "user_membership_id": player_id + 100, "user_id": player_id, "username": name, "uid": f"uid-{player_id}",
             "lineup_points": points, "lineup_value": 149.5, "rider_count": riders,
             "captain_points": captain[0], "captain_value": captain[1]}
 
@@ -54,6 +54,12 @@ def test_the_captain_adds_a_bonus_that_can_decide_the_race(standings):
 def test_players_with_the_same_points_are_listed_by_name(standings):
     db = standings([lineup("tour", 1, "Miren", 90), lineup("tour", 2, "Ane", 90), lineup("tour", 3, "Jon", 95)])
     assert [item.user for item in db.get_standings("tour", 7)] == ["Jon", "Ane", "Miren"]
+
+
+def test_players_with_the_same_name_can_be_told_apart(standings):
+    db = standings([lineup("tour", 1, "Ane", 90), lineup("tour", 2, "Ane", 80)])
+    items = db.get_standings("tour", 7)
+    assert [(item.get_external_model()["membershipId"], item.uid) for item in items] == [(101, "uid-1"), (102, "uid-2")]
 
 
 def test_competitions_do_not_mix(standings):
