@@ -150,7 +150,8 @@ the UCI completes its list during the winter, and riders move in summer. What
 it can't decide, like two riders for one name or a likely nickname, is listed
 at the end and left alone. Add a synonym if it's the same rider, or create the
 rider if it isn't, and it won't ask again. Basque riders come as Spanish or
-French: mark the new ones in the admin's page.
+French: mark the new ones in the admin's Basqueness page, where the newest of
+each country come first, before any race has them.
 
 ### Running tests
 
