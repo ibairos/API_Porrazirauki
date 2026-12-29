@@ -15,7 +15,7 @@ from app.endpoints.points import Points
 from app.endpoints.questions import Questions
 from app.endpoints.rider_synonyms import RiderSynonyms
 from app.endpoints.riders import RiderEntities, Riders, RidersCountry
-from app.endpoints.standings import Standings
+from app.endpoints.standings import Standings, StandingsByStage
 from app.endpoints.stats import Stats
 from app.endpoints.team_synonyms import TeamSynonyms
 
@@ -52,6 +52,7 @@ api.add_resource(Questions, "/questions/<string:competition_code>",
                  "/questions/<string:competition_code>/<int:league_id>")
 api.add_resource(Answers, "/answers/<string:competition_code>", "/answers/<string:competition_code>/<int:league_id>")
 api.add_resource(Standings, "/standings/<string:competition_code>/<int:league_id>")
+api.add_resource(StandingsByStage, "/standings/<string:competition_code>/<int:league_id>/stages")
 api.add_resource(Stats, "/stats/<string:competition_code>")
 api.add_resource(SignIn, "/auth/sign_in")
 api.add_resource(SignUp, "/auth/sign_up")

@@ -13,6 +13,7 @@ from .question import Question
 from .user_answer import UserAnswer
 from .all_answers_item import AllAnswersItem
 from .standings_item import StandingsItem
+from .stage_standings import PlayerProgress, StageStandings
 from .stats_item import StatsItem
 from .rider_synonym import RiderSynonym
 from .team_synonym import TeamSynonym

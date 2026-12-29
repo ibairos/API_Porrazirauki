@@ -33,7 +33,10 @@ class Competitions(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
-        competition = Competition.from_external_model(request.json["competition"])
+        try:
+            competition = Competition.from_external_model(request.json["competition"])
+        except ValueError:
+            return self.utils.bad_request()
         self.db.create_competition(competition)
         return self.utils.success_response()
 
@@ -45,6 +48,9 @@ class Competitions(Resource):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
-        competition = Competition.from_external_model(request.json["competition"])
+        try:
+            competition = Competition.from_external_model(request.json["competition"])
+        except ValueError:
+            return self.utils.bad_request()
         self.db.modify_competition(competition)
         return self.utils.success_response()

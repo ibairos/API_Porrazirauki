@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS user_tokens (
   id INT PRIMARY KEY AUTO_INCREMENT,
   user_id INT,
   user_token VARCHAR(1500),
+  last_used DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
@@ -45,7 +46,8 @@ CREATE TABLE IF NOT EXISTS competitions (
   short_name VARCHAR(50),
   last_stage INT,
   updating BOOLEAN,
-  logo_url VARCHAR(200)
+  logo_url VARCHAR(200),
+  starts_at DATETIME NULL -- UTC
 );
 
 CREATE TABLE IF NOT EXISTS questions (

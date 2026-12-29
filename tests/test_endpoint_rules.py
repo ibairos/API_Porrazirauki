@@ -15,7 +15,8 @@ from app.endpoints.leagues import leagues as leagues_module, memberships as memb
 from app.endpoints.lineups import lineups as lineups_module
 from app.endpoints.points import points as points_module
 from app.endpoints.standings import standings as standings_module
-from app.model import AllLineupsItem, Answer, Competition, Question, QuestionState, Rider, StandingsItem
+from app.model import AllLineupsItem, Answer, Competition, PlayerProgress, Question, QuestionState, Rider, \
+    StageStandings, StandingsItem
 
 HEADERS = {"x-auth-token": "token"}
 LINEUP_URL = "/lineups/tour/7"
@@ -164,13 +165,44 @@ def test_picks_are_private_until_the_race_starts(client, api, url):
     assert client.get(url, headers=HEADERS).status_code == 200
 
 
-def test_standings_mark_your_own_row_and_lead_to_each_lineup(client, api, mocker):
+@pytest.fixture
+def standings(mocker):
     def item(position, membership_id, uid):
         return StandingsItem(position=position, user="Ane", points=0, value=150, lineup_points=0, questions_points=0,
                              penalty_points=0, answered_questions=True, complete_lineup=True,
                              user_membership_id=membership_id, uid=uid)
     standings = mocker.patch.object(standings_module, "StandingsRepository", autospec=True).return_value
     standings.get_standings.return_value = [item(1, 101, "somebody-else"), item(2, 102, "me")]
+    standings.get_previous_positions.return_value = {101: 2, 102: 1}
+    return standings
+
+
+@pytest.mark.parametrize("state, previous", [
+    ("NOT_STARTED", [None, None]), ("STARTED", [2, 1]), ("FINISHED", [None, None])])
+def test_standings_tell_what_the_last_stage_changed_while_the_race_is_on(client, api, standings, state, previous):
+    api.set_state(state)
+    response = client.get("/standings/tour/7", headers=HEADERS)
+    assert [row["previousPosition"] for row in response.get_json(force=True)] == previous
+
+
+def test_the_stages_mark_your_own_line(client, api, standings):
+    standings.get_stage_standings.return_value = StageStandings(
+        [1, 2], [PlayerProgress(101, "Ane", "somebody-else", [2, 1]), PlayerProgress(102, "Ane", "me", [1, 2])])
+
+    response = client.get("/standings/tour/7/stages", headers=HEADERS)
+
+    assert response.get_json(force=True) == {"stages": [1, 2], "players": [
+        {"membershipId": 101, "user": "Ane", "positions": [2, 1], "mine": False},
+        {"membershipId": 102, "user": "Ane", "positions": [1, 2], "mine": True}]}
+
+
+@pytest.mark.parametrize("url", ["/standings/tour/7", "/standings/tour/7/stages"])
+def test_standings_are_only_for_the_league(client, api, standings, url):
+    api.leagues.user_in_league.return_value = False
+    assert client.get(url, headers=HEADERS).status_code == 403
+
+
+def test_standings_mark_your_own_row_and_lead_to_each_lineup(client, api, standings):
     api.set_state("STARTED")
     api.lineups.get_lineups.return_value = [AllLineupsItem(102, "Ane", [], 0)]
 

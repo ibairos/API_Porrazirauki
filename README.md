@@ -60,6 +60,8 @@ flowchart LR
   optimiser could pick a rider who didn't fit the remaining budget.
 - **Standings in three queries** regardless of league size, replacing an
   O(users × 3) round-trip pattern.
+- **Races close themselves, with no scheduled job.** A competition is started
+  once its start time has passed, and that is worked out every time it is read.
 
 More detail is under [Architecture notes](#architecture-notes) below.
 
@@ -101,6 +103,7 @@ cp /path/to/firebase-admin.json ./auth.json
 mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
+mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
 ```
 
 ### Run
@@ -167,7 +170,8 @@ guard that stops empty results from wiping a stage. The results sites are
 replaced with small made-up pages, most of them of races that aren't over. So
 are the ones with the teams and riders of a season, most of them with doubts.
 It also covers what players may submit and see, and whose account a sign-in
-opens, through the real Flask routes. Repositories are replaced with autospec
+opens, through the real Flask routes, and when a race starts by itself.
+Repositories are replaced with autospec
 mocks, and any attempt to open a MySQL or network connection fails the test.
 CI runs the suite on Python 3.9 and 3.12 for every push and pull request
 (`.github/workflows/tests.yml`).
@@ -202,6 +206,7 @@ list).
 | `create_tables.sql`             | Creates all base tables. Safe to run against an empty DB.               |
 | `migrations/001_indexes.sql`    | Adds hot-path indexes (PERF-009). Idempotent via a stored-procedure guard. |
 | `migrations/002_captain.sql`    | Adds the captain to lineups. Idempotent too. Earlier lineups have none.  |
+| `migrations/003_start_time_and_sessions.sql` | Adds the start time of a competition and the last visit of a session. Idempotent too. |
 
 ### Applying migrations
 
@@ -210,10 +215,12 @@ list).
 mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
+mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
 
 # Existing deployment (before restarting with the new code)
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
+mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
 ```
 
 Re-running a migration is a no-op: a stored procedure checks
@@ -246,6 +253,17 @@ procedure pattern.
 
 - **Identity comes from the token.** Sign-in and sign-up use the uid in
   the verified Firebase token and ignore the one in the request body.
+  After that the token is only a session key, looked up in `user_tokens`.
+  A session ends after 90 days without a visit (`last_used`, renewed at
+  most once a day), and each sign-in deletes the ones that ended.
+
+- **A competition can start by itself.** `competitions.starts_at` (UTC) is
+  optional. `Competition.from_db_object` turns `NOT_STARTED` into `STARTED`
+  once it has passed. Everything that asks for a competition goes through
+  there, so picks close and become visible at the same moment, and the
+  `state` column keeps what the admin chose: moving the start time later
+  opens it again. The admin types it in Spanish time. Clients get
+  `secondsToStart` for their countdown, because their clock may be wrong.
 
 - **Game rules are enforced here, not only in the web app.** Lineups and
   answers can only be saved before the start, and other players' picks
@@ -310,6 +328,15 @@ procedure pattern.
   `/palmares` also returns every player's position in each finished
   competition. Players with the same points share it, so a tie at the top
   has two winners.
+
+- **Positions by stage.** `/standings/<comp>/<league>/stages` gives each
+  player's position after every stage with points. Along the way only
+  lineups count, because nothing says on which stage a question was decided.
+  The last point of a finished competition (stage `0`) is its standings,
+  questions and penalties included. The captain's bonus is rounded over the
+  stages so far, not stage by stage, so the last one always agrees. While a
+  race is on, `/standings` also sends `previousPosition`: the position
+  without the last stage.
 
 ---
 

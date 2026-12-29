@@ -10,6 +10,9 @@ from app.database.repository.exception import UserExistsException
 from app.model import User
 from app.utils.logger import Logger
 
+# A session ends after this many days without a visit.
+SESSION_DAYS = 90
+
 
 class AuthRepository(object):
     def __init__(self):
@@ -48,20 +51,20 @@ class AuthRepository(object):
             self.connection.commit()
 
     def get_uid(self, auth_token: str) -> Optional[str]:
+        """Whose session it is, or None if there is none or it has ended. Counts as a visit."""
         with self.connection.cursor() as cursor:
-            sql = "SELECT uid " \
-                  "FROM users " \
-                  "WHERE id IN (SELECT user_id from user_tokens where user_token=%s)"
-            cursor.execute(sql, (auth_token,))
-            user_uid = cursor.fetchone()
-            return user_uid["uid"] if user_uid is not None else None
-
-    def get_user_id(self, auth_token: str) -> Optional[int]:
-        with self.connection.cursor() as cursor:
-            sql = "SELECT user_id FROM user_tokens WHERE user_token=%s"
-            cursor.execute(sql, (auth_token,))
-            row = cursor.fetchone()
-            return row["user_id"] if row is not None else None
+            sql = "SELECT users.uid AS uid, user_tokens.last_used < NOW() - INTERVAL 1 DAY AS renew " \
+                  "FROM user_tokens JOIN users ON users.id=user_tokens.user_id " \
+                  "WHERE user_tokens.user_token=%s AND user_tokens.last_used > NOW() - INTERVAL %s DAY"
+            cursor.execute(sql, (auth_token, SESSION_DAYS))
+            session = cursor.fetchone()
+            if session is None:
+                return None
+            # Once a day is enough, and saves a write in almost every request.
+            if session["renew"]:
+                cursor.execute("UPDATE user_tokens SET last_used=NOW() WHERE user_token=%s", (auth_token,))
+                self.connection.commit()
+            return session["uid"]
 
     def admin_user(self, uid: str) -> bool:
         with self.connection.cursor() as cursor:
@@ -79,6 +82,8 @@ class AuthRepository(object):
                   "VALUES " \
                   "((SELECT id FROM users WHERE uid=%s), %s)"
             cursor.execute(sql, (uid, auth_token))
+            # Ended sessions are of no use to anyone but a thief.
+            cursor.execute("DELETE FROM user_tokens WHERE last_used <= NOW() - INTERVAL %s DAY", (SESSION_DAYS,))
             self.connection.commit()
         self.log_user(uid)
 

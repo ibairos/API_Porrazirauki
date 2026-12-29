@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Optional
+
 import pymysql
 
 from app.database import DBAdapter, commit as db_commit
@@ -11,7 +14,7 @@ class CompetitionRepository(object):
 
     def get_competitions(self) -> list[Competition]:
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url " \
+            sql = "SELECT name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url, starts_at " \
                   "FROM competitions " \
                   "ORDER BY id DESC"
             cursor.execute(sql)
@@ -19,7 +22,7 @@ class CompetitionRepository(object):
 
     def get_competition(self, competition_code: str) -> Competition:
         with self.connection.cursor() as cursor:
-            sql = "SELECT name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url " \
+            sql = "SELECT name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url, starts_at " \
                   "FROM competitions " \
                   "WHERE code=%s "
             cursor.execute(sql, (competition_code,))
@@ -38,12 +41,12 @@ class CompetitionRepository(object):
             if result is not None:
                 raise CompetitionExistsException
             sql = "INSERT INTO competitions " \
-                  "(name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url) " \
+                  "(name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url, starts_at) " \
                   "VALUES " \
-                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s)"
+                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s, %s)"
             cursor.execute(sql, (new_competition.name, new_competition.year, new_competition.code,
                                  new_competition.number_of_stages, new_competition.short_name,
-                                 new_competition.logo_url))
+                                 new_competition.logo_url, self._utc(new_competition.starts_at)))
             self.connection.commit()
 
     def modify_competition(self, edited_competition: Competition) -> None:
@@ -56,13 +59,19 @@ class CompetitionRepository(object):
             if result is None:
                 raise CompetitionDoesNotExistException
             sql = "UPDATE competitions " \
-                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, last_stage=%s, updating=%s, logo_url=%s " \
+                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, last_stage=%s, updating=%s, logo_url=%s, starts_at=%s " \
                   "WHERE code=%s"
             cursor.execute(sql, (
                 edited_competition.name, edited_competition.year, edited_competition.state, edited_competition.code,
                 edited_competition.number_of_stages, edited_competition.short_name, edited_competition.last_stage,
-                edited_competition.updating, edited_competition.logo_url, edited_competition.code))
+                edited_competition.updating, edited_competition.logo_url, self._utc(edited_competition.starts_at),
+                edited_competition.code))
             self.connection.commit()
+
+    @staticmethod
+    def _utc(starts_at: Optional[datetime]) -> Optional[datetime]:
+        """A DATETIME has no time zone, so the one it's in (UTC) isn't sent."""
+        return starts_at.replace(tzinfo=None) if starts_at else None
 
     def set_last_stage(self, competition_code: str, stage: int):
         with self.connection.cursor() as cursor:
