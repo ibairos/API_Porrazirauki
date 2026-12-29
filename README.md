@@ -330,7 +330,8 @@ procedure pattern.
   has two winners.
 
 - **Positions by stage.** `/standings/<comp>/<league>/stages` gives each
-  player's position after every stage with points. Along the way only
+  player's position and total points after every stage with points. What a
+  stage added is the difference with the total before it. Along the way only
   lineups count, because nothing says on which stage a question was decided.
   The last point of a finished competition (stage `0`) is its standings,
   questions and penalties included. The captain's bonus is rounded over the

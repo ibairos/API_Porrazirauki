@@ -52,10 +52,15 @@ def progress(db, competition):
     return result.stages, {player.user: player.positions for player in result.players}
 
 
+def totals(db, competition):
+    return {player.user: player.points for player in db.get_stage_standings(competition, 7).players}
+
+
 def test_the_stages_show_how_the_race_was_won(standings):
     rows, tour = race({"Ane": {1: 50, 2: 0, 4: 10}, "Jon": {1: 20, 2: 40, 4: 5}, "Miren": {1: 0, 2: 10, 4: 90}})
     # Stage 3 was cancelled: nobody has points in it.
     assert progress(standings(**rows), tour) == ([1, 2, 4], {"Miren": [3, 3, 1], "Jon": [2, 1, 2], "Ane": [1, 2, 3]})
+    assert totals(standings(**rows), tour) == {"Miren": [0, 10, 100], "Jon": [20, 60, 65], "Ane": [50, 50, 60]}
 
 
 def test_the_final_point_is_the_standings_with_questions(standings):
@@ -65,6 +70,14 @@ def test_the_final_point_is_the_standings_with_questions(standings):
     # By lineups alone they are tied, 45 to 45, and along the way Jon leads.
     assert progress(db, tour) == ([1, 10, 0], {"Ane": [2, 2, 1], "Jon": [1, 1, 2]})
     assert [item.user for item in db.get_standings("tour", 7)] == ["Ane", "Jon"]
+    assert totals(db, tour) == {"Ane": [10, 15, 95], "Jon": [20, 40, 45]}
+
+
+def test_the_final_point_takes_the_penalties_away(standings):
+    rows, tour = race({"Ane": {21: 60, 0: 0}, "Jon": {21: 50, 0: 5}}, "FINISHED")
+    db = standings(**rows, penalties=[{"code": "tour", "user_id": 1, "points": 20}])
+    assert progress(db, tour) == ([21, 0], {"Ane": [1, 2], "Jon": [2, 1]})
+    assert totals(db, tour) == {"Ane": [60, 40], "Jon": [50, 55]}
 
 
 def test_the_final_point_does_not_wait_for_the_race_to_be_marked_as_finished(standings):
@@ -85,11 +98,13 @@ def test_the_captain_counts_from_the_first_stage(standings):
 
     assert progress(db, tour) == ([1, 2, 3], {"Ane": [1, 2, 1], "Jon": [2, 1, 2]})
     assert [(item.user, item.points) for item in db.get_standings("tour", 7)] == [("Ane", 5), ("Jon", 5)]
+    assert totals(db, tour) == {"Ane": [2, 3, 5], "Jon": [2, 4, 5]}
 
 
 def test_a_player_whose_riders_have_no_points_still_has_a_position(standings):
     rows, tour = race({"Ane": {}, "Jon": {1: 20, 2: 5}})
     assert progress(standings(**rows), tour) == ([1, 2], {"Jon": [1, 1], "Ane": [2, 2]})
+    assert totals(standings(**rows), tour) == {"Jon": [20, 25], "Ane": [0, 0]}
 
 
 def test_players_tied_after_a_stage_are_listed_by_name(standings):

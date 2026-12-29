@@ -52,7 +52,7 @@ class StandingsRepository(object):
         return self._get_standings(league_id)
 
     def get_stage_standings(self, competition: Competition, league_id: int) -> StageStandings:
-        """Everyone's position after each stage that gave points.
+        """Everyone's position and total points after each stage that gave points.
 
         Only lineups count along the way: nobody knows on which stage a
         question was decided. The last point of a finished competition is its
@@ -65,17 +65,21 @@ class StandingsRepository(object):
         stages = [stage for stage in stages if stage != FINAL_STAGE]
 
         positions: dict[int, list[int]] = defaultdict(list)
+        points: dict[int, list[int]] = defaultdict(list)
         for index in range(len(stages)):
             after = {item.user_membership_id: progress[item.user_membership_id].after(stages[:index + 1])
                      for item in standings}
             for user_membership_id, position in self._positions(standings, after).items():
                 positions[user_membership_id].append(position)
+                points[user_membership_id].append(after[user_membership_id])
         if finished:
             stages.append(FINAL_STAGE)
             for item in standings:
                 positions[item.user_membership_id].append(item.position)
+                points[item.user_membership_id].append(item.points)
         return StageStandings(stages, [
-            PlayerProgress(item.user_membership_id, item.user, item.uid, positions[item.user_membership_id])
+            PlayerProgress(item.user_membership_id, item.user, item.uid,
+                           positions[item.user_membership_id], points[item.user_membership_id])
             for item in standings])
 
     def get_previous_positions(self, competition_code: str, league_id: int, standings: list[StandingsItem]) -> dict[int, int]:

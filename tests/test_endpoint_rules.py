@@ -187,13 +187,14 @@ def test_standings_tell_what_the_last_stage_changed_while_the_race_is_on(client,
 
 def test_the_stages_mark_your_own_line(client, api, standings):
     standings.get_stage_standings.return_value = StageStandings(
-        [1, 2], [PlayerProgress(101, "Ane", "somebody-else", [2, 1]), PlayerProgress(102, "Ane", "me", [1, 2])])
+        [1, 2], [PlayerProgress(101, "Ane", "somebody-else", [2, 1], [5, 60]),
+                 PlayerProgress(102, "Ane", "me", [1, 2], [10, 20])])
 
     response = client.get("/standings/tour/7/stages", headers=HEADERS)
 
     assert response.get_json(force=True) == {"stages": [1, 2], "players": [
-        {"membershipId": 101, "user": "Ane", "positions": [2, 1], "mine": False},
-        {"membershipId": 102, "user": "Ane", "positions": [1, 2], "mine": True}]}
+        {"membershipId": 101, "user": "Ane", "positions": [2, 1], "points": [5, 60], "mine": False},
+        {"membershipId": 102, "user": "Ane", "positions": [1, 2], "points": [10, 20], "mine": True}]}
 
 
 @pytest.mark.parametrize("url", ["/standings/tour/7", "/standings/tour/7/stages"])
