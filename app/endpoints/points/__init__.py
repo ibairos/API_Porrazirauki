@@ -1,1 +1,1 @@
-from .points import Points
+from .points import Combative, Points

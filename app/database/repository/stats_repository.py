@@ -1,6 +1,5 @@
 import pymysql
 
-from app.common import points_per_result
 from app.database import DBAdapter
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.rider_repository import RiderRepository
@@ -17,9 +16,10 @@ class StatsRepository(object):
 
     def get_stats(self, competition_code: str) -> list[StatsItem]:
         riders = self.rider_db.get_riders_by_competition(competition_code)
-        competition_started = self.comp_db.get_competition(competition_code).state != "NOT_STARTED"
+        competition = self.comp_db.get_competition(competition_code)
+        competition_started = competition.state != "NOT_STARTED"
         picked_by_rider: dict[int, float] = (
-            self.get_picked_percentages(competition_code) if competition_started else {}
+            self.get_picked_percentages(competition_code, competition.rules.team_size) if competition_started else {}
         )
         return list(map(lambda rider: StatsItem(
             rider.ideal,
@@ -34,11 +34,7 @@ class StatsRepository(object):
             rider.link
         ), riders))
 
-    def get_picked_percentages(
-            self,
-            competition_code: str,
-            number_of_riders: int = points_per_result.RIDERS_PER_LINEUP,
-    ) -> dict[int, float]:
+    def get_picked_percentages(self, competition_code: str, number_of_riders: int) -> dict[int, float]:
         """Compute times-picked percentage for every rider in one query.
 
         Previously each rider in /stats triggered two SELECTs
@@ -75,27 +71,3 @@ class StatsRepository(object):
                 row["rider_id"]: (row["times_picked"] * 100) / total_polls
                 for row in cursor.fetchall()
             }
-
-    def get_picked_percentage(
-            self,
-            rider_id: int,
-            competition_code: str,
-            number_of_riders: int = points_per_result.RIDERS_PER_LINEUP,
-    ) -> float:
-        with self.connection.cursor() as cursor:
-            times_picked_sql = "SELECT COUNT(*) as times_picked " \
-                               "  FROM riders JOIN riders_poll JOIN rider_inscriptions JOIN rider_memberships " \
-                               "  ON " \
-                               "    riders.id = rider_memberships.rider_id " \
-                               "    AND rider_memberships.id=rider_inscriptions.rider_membership_id " \
-                               "    AND riders_poll.rider_inscription_id=rider_inscriptions.id " \
-                               "  WHERE " \
-                               "    riders.id=%s " \
-                               "    AND rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(times_picked_sql, (rider_id, competition_code))
-            times_picked = cursor.fetchone()["times_picked"]
-            total_polls_sql = "SELECT COUNT(*) as total_polls FROM riders_poll " \
-                              "WHERE riders_poll.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(total_polls_sql, (competition_code,))
-            total_polls = cursor.fetchone()["total_polls"] / number_of_riders
-            return (times_picked * 100) / total_polls if total_polls != 0 else 0

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 from selectolax.lexbor import LexborHTMLParser
 
@@ -8,7 +9,6 @@ from app.database.repository.exception import IncompleteResultsException
 from app.model import Competition, RaceResult
 from app.results.source import ResultsSource
 from app.results.web import read
-from app.results.wikipedia import Wikipedia
 
 SITE = "https://www.giroditalia.it/en/classifiche/"
 # Nothing on the first stage's page says how many riders started. Grand Tours
@@ -22,6 +22,7 @@ POINTS = "CLPUNGEN"
 MOUNTAINS = "CLGPMGEN"
 YOUTH = "CLGENGIO"
 TEAMS = "CLSQAGEN"
+COMBATIVE = "CLCOM"
 
 
 class GiroResults(ResultsSource):
@@ -40,7 +41,7 @@ class GiroResults(ResultsSource):
     def stage(self, stage: int) -> list[RaceResult]:
         page = self._stage_page(stage)
         self._check_edition(page, stage)
-        finished = self._rows(page, STAGE)
+        finished = table_rows(page, STAGE)
         done = len(finished) + len(page.css(".js-tab-ritirati-tappa .line-table"))
         expected = self._riders_before(stage)
         if not finished or done < expected:
@@ -54,8 +55,8 @@ class GiroResults(ResultsSource):
         page = self._page(SITE)
         if self._latest_stage(page) != stage:
             # Scored late: the page has moved on to another stage.
-            return Wikipedia(self.competition).overall(stage)
-        overall = self._rows(page, OVERALL)
+            return self.wikipedia.overall(stage)
+        overall = table_rows(page, OVERALL)
         if len(overall) < len(finished):
             raise IncompleteResultsException(
                 "The Giro's overall classification has {} of the {} riders. "
@@ -82,9 +83,15 @@ class GiroResults(ResultsSource):
         winner = self._final(TEAMS)[:1]
         return [rider for rider in self.final_overall() if winner and rider.team == winner[0].team]
 
+    def combative(self, stage: int) -> Optional[RaceResult]:
+        page = self._stage_page(stage)
+        self._check_edition(page, stage)
+        riders = table_rows(page, COMBATIVE)
+        return riders[0] if riders else super().combative(stage)
+
     def _final(self, table: str) -> list[RaceResult]:
         self._check_final()
-        return self._rows(self._page(SITE), table)
+        return table_rows(self._page(SITE), table)
 
     def _check_final(self) -> None:
         last = self.competition.number_of_stages
@@ -109,7 +116,7 @@ class GiroResults(ResultsSource):
 
     def _riders_before(self, stage: int) -> int:
         for previous in range(stage - 1, 0, -1):
-            riders = len(self._rows(self._stage_page(previous), STAGE))
+            riders = len(table_rows(self._stage_page(previous), STAGE))
             if riders:
                 return riders
         return FIRST_STAGE_RIDERS
@@ -129,15 +136,16 @@ class GiroResults(ResultsSource):
         found = re.search(r"/di-tappa/(\d+)", link.attributes["href"]) if link else None
         return int(found[1]) if found else -1
 
-    @staticmethod
-    def _rows(page: LexborHTMLParser, table: str) -> list[RaceResult]:
-        rows = []
-        for line in page.css(".js-tab-classifica-{} .line-table".format(table)):
-            def text(selector: str) -> str:
-                node = line.css_first(selector)
-                return node.text(strip=True) if node else ""
-            # The teams classification has no numbers, only the order.
-            position = text(".position") or str(len(rows) + 1)
-            rows.append(RaceResult("{} {}".format(text(".name"), text(".surname")).strip(), text(".team"),
-                                   int(position) if position.isdigit() else 999))
-        return rows
+
+def table_rows(page: LexborHTMLParser, table: str) -> list[RaceResult]:
+    """A table of any of RCS's races: the Giro, Milano-Sanremo or Il Lombardia."""
+    rows = []
+    for line in page.css(".js-tab-classifica-{} .line-table".format(table)):
+        def text(selector: str) -> str:
+            node = line.css_first(selector)
+            return node.text(strip=True) if node else ""
+        # The teams classification has no numbers, only the order.
+        position = text(".position") or str(len(rows) + 1)
+        rows.append(RaceResult("{} {}".format(text(".name"), text(".surname")).strip(), text(".team"),
+                               int(position) if position.isdigit() else 999))
+    return rows

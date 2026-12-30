@@ -6,3 +6,4 @@ class StageType(Enum):
     LAST = auto()
     GC = auto()
     TTT = auto()
+    ONE_DAY = auto()

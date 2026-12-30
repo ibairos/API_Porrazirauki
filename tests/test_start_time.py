@@ -11,13 +11,15 @@ from app.endpoints.competitions import competitions as competitions_module
 from app.model import Competition
 
 HEADERS = {"x-auth-token": "token"}
+GIRO = {"code": "giro_2027", "year": 2027, "numberOfStages": 21}
 
 
 def row(state="NOT_STARTED", starts_in=None):
     """A row of the competitions table: MySQL gives dates without a time zone."""
     starts_at = None if starts_in is None else (datetime.now(timezone.utc) + timedelta(seconds=starts_in)).replace(tzinfo=None)
     return {"name": "Giro", "year": 2027, "state": state, "code": "giro_2027", "number_of_stages": 21,
-            "short_name": "GIRO", "last_stage": -1, "updating": 0, "logo_url": "", "starts_at": starts_at}
+            "short_name": "GIRO", "last_stage": -1, "updating": 0, "logo_url": "", "starts_at": starts_at,
+            "kind": "GRAND_TOUR", "mountain_stages": None}
 
 
 @pytest.mark.parametrize("saved, starts_in, state, seconds", [
@@ -44,7 +46,7 @@ def test_a_start_time_is_typed_in_spanish_time_and_saved_in_utc(mocker, typed, u
     execute = connection.cursor.return_value.__enter__.return_value.execute
 
     CompetitionRepository().modify_competition(Competition.from_external_model(
-        {"code": "giro_2027", "state": "NOT_STARTED", "startsAt": typed}))
+        {**GIRO, "state": "NOT_STARTED", "startsAt": typed}))
 
     assert utc in execute.call_args.args[1]
     assert Competition.from_db_object({**row(), "starts_at": utc}).get_external_model()["startsAt"] == sent
@@ -56,7 +58,7 @@ def test_a_new_competition_keeps_its_start_time(mocker):
     cursor.fetchone.return_value = None  # there's no other with its code
 
     CompetitionRepository().create_competition(Competition.from_external_model(
-        {"code": "giro_2027", "startsAt": "2027-05-08T13:00"}))
+        {**GIRO, "startsAt": "2027-05-08T13:00"}))
 
     sql, values = cursor.execute.call_args.args
     assert sql.startswith("INSERT") and datetime(2027, 5, 8, 11) in values
@@ -75,7 +77,7 @@ def admin(mocker):
 @pytest.mark.parametrize("starts_at", ["tomorrow", "2027-05-08", "2027-02-30T13:00", 1809858000])
 def test_a_start_time_that_is_not_one_is_refused(admin, method, starts_at):
     response = getattr(app.test_client(), method)(
-        "/competitions", json={"competition": {"code": "giro_2027", "startsAt": starts_at}}, headers=HEADERS)
+        "/competitions", json={"competition": {**GIRO, "startsAt": starts_at}}, headers=HEADERS)
 
     assert response.status_code == 400
     admin.create_competition.assert_not_called()
@@ -86,7 +88,7 @@ def test_a_start_time_that_is_not_one_is_refused(admin, method, starts_at):
 @pytest.mark.parametrize("starts_at", [None, ""])
 def test_the_start_time_is_optional(admin, method, save, starts_at):
     response = getattr(app.test_client(), method)(
-        "/competitions", json={"competition": {"code": "giro_2027", "startsAt": starts_at}}, headers=HEADERS)
+        "/competitions", json={"competition": {**GIRO, "startsAt": starts_at}}, headers=HEADERS)
 
     assert response.status_code == 200
     assert getattr(admin, save).call_args.args[0].starts_at is None

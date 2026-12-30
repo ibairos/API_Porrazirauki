@@ -36,7 +36,7 @@ class Lineups(MethodView):
 
     def put(self, competition_code: str, league_id: int):
         uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
-        self.utils.assert_competition_exists(competition_code)
+        competition = self.utils.assert_competition_exists(competition_code)
         self.utils.assert_competition_not_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         if not request.is_json:
@@ -45,7 +45,8 @@ class Lineups(MethodView):
 
         riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
         captain_id = request.json.get('captainId')
-        validate_lineup(riders, captain_id, self.riders_db.get_riders_by_competition(competition_code))
+        validate_lineup(riders, captain_id, self.riders_db.get_riders_by_competition(competition_code),
+                        competition.rules)
         self.db.save_user_lineups(uid, competition_code, league_id, riders, captain_id)
 
         return self.utils.success_response()

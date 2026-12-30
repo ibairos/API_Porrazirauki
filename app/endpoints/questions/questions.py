@@ -26,8 +26,10 @@ class Questions(MethodView):
     def put(self, competition_code: str):
         uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
+        competition = self.utils.assert_competition_exists(competition_code)
         self.utils.assert_competition_not_started(competition_code)
-        if not request.is_json:
+        # In a one-day race questions are worth nothing.
+        if not request.is_json or competition.one_day:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 

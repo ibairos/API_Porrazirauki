@@ -47,7 +47,9 @@ CREATE TABLE IF NOT EXISTS competitions (
   last_stage INT,
   updating BOOLEAN,
   logo_url VARCHAR(200),
-  starts_at DATETIME NULL -- UTC
+  starts_at DATETIME NULL, -- UTC
+  kind VARCHAR(20) NOT NULL DEFAULT 'GRAND_TOUR', -- a key of app/common/rules.py
+  mountain_stages VARCHAR(100) NULL -- "3,6,10". NULL: not known yet
 );
 
 CREATE TABLE IF NOT EXISTS questions (
@@ -143,6 +145,7 @@ CREATE TABLE IF NOT EXISTS points (
   rider_inscription_id INT,
   stage INT,
   points INT,
+  combative BOOLEAN NOT NULL DEFAULT FALSE, -- for the most combative rider of the stage
   FOREIGN KEY (rider_inscription_id) REFERENCES rider_inscriptions (id)
 );
 

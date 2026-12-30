@@ -4,7 +4,6 @@ from app.database import DBAdapter, commit as db_commit, transaction
 from app.database.repository.league_repository import LeagueRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.model import AllAnswersItem, UserAnswer, Question, QuestionState
-from app.common import points_per_result
 
 
 class QuestionsPollRepository(object):
@@ -13,11 +12,13 @@ class QuestionsPollRepository(object):
         self.riders_poll_db = RidersPollRepository()
         self.league_db = LeagueRepository()
 
-    def get_all_answers(self, league_id: int, competition_code: str, questions: list[Question]) -> list[AllAnswersItem]:
+    def get_all_answers(self, league_id: int, competition_code: str, questions: list[Question],
+                        points_per_question: int) -> list[AllAnswersItem]:
         answers = self._fetch_league_answers(league_id, competition_code)
         return [
             AllAnswersItem(user["user_membership_id"], user["username"], answers[user["user_membership_id"]],
-                           self.calculate_user_points(answers[user["user_membership_id"]], questions))
+                           self.calculate_user_points(answers[user["user_membership_id"]], questions,
+                                                      points_per_question))
             for user in self.riders_poll_db.get_registered_users(league_id, competition_code)
         ]
 
@@ -82,12 +83,13 @@ class QuestionsPollRepository(object):
             self.connection.commit()
 
     @staticmethod
-    def calculate_user_points(user_answers: list[UserAnswer], questions: list[Question]) -> int:
+    def calculate_user_points(user_answers: list[UserAnswer], questions: list[Question],
+                              points_per_question: int) -> int:
         points = 0
         for user_answer in user_answers:
             question_list = list(filter(lambda q: q.question_id == user_answer.question_id, questions))
             if len(question_list) > 0:
                 question = question_list[0]
-                points += points_per_result.QUESTIONS \
+                points += points_per_question \
                     if question.state == QuestionState.ANSWERED and question.answer_id == user_answer.answer_id else 0
         return points

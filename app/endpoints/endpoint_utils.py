@@ -4,6 +4,7 @@ from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import UserNotInLeagueException, UserForbiddenException, \
     UserNotAdminException, CompetitionNotStartedException, CompetitionStartedException
 from app.database.repository.league_repository import LeagueRepository
+from app.model import Competition
 from app.utils.logger import Logger
 
 
@@ -35,8 +36,8 @@ class EndpointUtils(object):
         if not self.auth_db.admin_user(uid):
             raise UserNotAdminException()
 
-    def assert_competition_exists(self, competition_code: str) -> None:
-        self.comp_db.get_competition(competition_code)
+    def assert_competition_exists(self, competition_code: str) -> Competition:
+        return self.comp_db.get_competition(competition_code)
 
     def assert_user_in_league(self, uid: str, league_id: int) -> None:
         self.logger.info(f"Checking if user with uid: {uid} is in league with id: {league_id}")

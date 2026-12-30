@@ -18,12 +18,12 @@ class Answers(MethodView):
 
     def get(self, competition_code: str, league_id: int):
         uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
-        self.utils.assert_competition_exists(competition_code)
+        competition = self.utils.assert_competition_exists(competition_code)
         # Until the start, rivals could still copy what they see here.
         self.utils.assert_competition_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         questions = self.questions_db.get_questions_by_competition(competition_code)
-        all_answers = self.db.get_all_answers(league_id, competition_code, questions)
+        all_answers = self.db.get_all_answers(league_id, competition_code, questions, competition.rules.question)
 
         all_answers = sorted(all_answers, reverse=True, key=lambda item: item.points)
 

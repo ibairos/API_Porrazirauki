@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Optional
+
 from app.database.repository.exception import IncompleteResultsException
 from app.model import Competition, RaceResult
 from app.results.source import ResultsSource
@@ -13,10 +15,11 @@ POINTS = "ipg"
 MOUNTAINS = "img"
 YOUTH = "ijg"
 TEAMS = "etg"
+COMBATIVE = "ice"
 
 
 class AsoResults(ResultsSource):
-    """The Tour and the Vuelta, from the feed behind their live race page.
+    """The Tour, the Vuelta, Paris-Roubaix and Liège, from the feed behind their live race page.
 
     It is the timing itself: riders show up seconds after they cross the
     line. Right after the winner that is a handful of riders, and an overall
@@ -65,6 +68,10 @@ class AsoResults(ResultsSource):
     def final_team(self) -> list[RaceResult]:
         winner = self._final(TEAMS)[:1]
         return [rider for rider in self.final_overall() if winner and rider.team == winner[0].team]
+
+    def combative(self, stage: int) -> Optional[RaceResult]:
+        riders = self._ranking(stage, COMBATIVE)
+        return riders[0] if riders else super().combative(stage)
 
     def _final(self, kind: str) -> list[RaceResult]:
         last = self.competition.number_of_stages

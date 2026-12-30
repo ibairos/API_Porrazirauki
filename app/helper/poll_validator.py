@@ -7,12 +7,12 @@ the client chose to send.
 """
 from __future__ import annotations
 
-from app.common import points_per_result
+from app.common.rules import BUDGET_ROUNDING, Rules
 from app.database.repository.exception import InvalidAnswersException, InvalidLineupException
 from app.model import Question, Rider, UserAnswer
 
 
-def validate_lineup(selected: list[Rider], captain_id: object, available: list[Rider]) -> None:
+def validate_lineup(selected: list[Rider], captain_id: object, available: list[Rider], rules: Rules) -> None:
     """Raise unless ``selected`` is a full, affordable team from ``available``, with a captain.
 
     ``available`` is every rider inscribed in the competition, with the values
@@ -27,11 +27,10 @@ def validate_lineup(selected: list[Rider], captain_id: object, available: list[R
         raise InvalidLineupException("Lineup contains riders that are not in this competition")
     if len(set(rider_ids)) != len(rider_ids):
         raise InvalidLineupException("Lineup contains the same rider more than once")
-    if len(rider_ids) != points_per_result.RIDERS_PER_LINEUP:
-        raise InvalidLineupException(
-            f"Lineup must have {points_per_result.RIDERS_PER_LINEUP} riders, got {len(rider_ids)}")
+    if len(rider_ids) != rules.team_size:
+        raise InvalidLineupException(f"Lineup must have {rules.team_size} riders, got {len(rider_ids)}")
     total = round(sum(values[rider_id] for rider_id in rider_ids), 2)
-    if total > points_per_result.MAX_LINEUP_VALUE:
+    if total > rules.budget + BUDGET_ROUNDING:
         raise InvalidLineupException(f"Lineup is over budget: {total}")
     # Required, not optional: a page from before captains existed would save
     # without one, and the player would lose the bonus without noticing.

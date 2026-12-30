@@ -3,11 +3,8 @@ from typing import Optional
 
 from app.database import DBAdapter
 from app.model import Competition, PlayerProgress, StageStandings, StandingsItem
-from app.common import points_per_result
 from app.common.captain import captain_bonus
-
-# Where the points of the final classifications are stored.
-FINAL_STAGE = 0
+from app.common.rules import FINAL_STAGE, RULES
 
 
 class LineupProgress(object):
@@ -148,8 +145,9 @@ class StandingsRepository(object):
 
         standings: dict[str, list[StandingsItem]] = defaultdict(list)
         for row in self._get_lineup_totals(league_id, competition_code):
-            code = row["code"]
-            questions_points, answered_count = question_totals.get((code, row["user_membership_id"]), (0, 0))
+            code, rules = row["code"], RULES[row["kind"]]
+            right_answers, answered_count = question_totals.get((code, row["user_membership_id"]), (0, 0))
+            questions_points = right_answers * rules.question
             penalty_points = penalties.get((code, row["user_id"]), 0)
             bonus = captain_bonus(int(row["captain_points"]), float(row["captain_value"]))
             lineup_points = int(row["lineup_points"] or 0) + bonus
@@ -163,7 +161,7 @@ class StandingsRepository(object):
                 questions_points=questions_points,
                 penalty_points=penalty_points,
                 answered_questions=answered_count > 0,
-                complete_lineup=int(row["rider_count"] or 0) >= points_per_result.RIDERS_PER_LINEUP,
+                complete_lineup=int(row["rider_count"] or 0) >= rules.team_size,
                 user_membership_id=row["user_membership_id"],
                 uid=row["uid"],
             ))
@@ -179,6 +177,7 @@ class StandingsRepository(object):
         """One row per player and competition, for players with at least one rider in it."""
         return self._rows(
             "SELECT c.code AS code, "
+            "       c.kind AS kind, "
             "       um.id AS user_membership_id, "
             "       um.user_id AS user_id, "
             "       users.name AS username, "
@@ -195,21 +194,20 @@ class StandingsRepository(object):
             "JOIN rider_inscriptions ri ON ri.id = rp.rider_inscription_id "
             "JOIN competitions c ON c.id = rp.competition_id "
             "WHERE um.league_id = %s {only_competition}"
-            "GROUP BY c.code, um.id, um.user_id, users.name, users.uid",
+            "GROUP BY c.code, c.kind, um.id, um.user_id, users.name, users.uid",
             [league_id], competition_code)
 
     def _get_question_totals(self, league_id: int, competition_code: Optional[str]) -> dict[tuple[str, int], tuple[int, int]]:
-        """(points, number of answers) by (competition code, user_membership_id).
+        """(right answers, answers) by (competition code, user_membership_id).
 
-        A player earns points_per_result.QUESTIONS for each question that is
-        already answered and where they picked the right answer. The number of
-        answers, right or wrong, only says whether they took part.
+        An answer is right once the admin has answered the question. The
+        number of answers only says whether they took part.
         """
         rows = self._rows(
             "SELECT c.code AS code, "
             "       qp.user_membership_id AS user_membership_id, "
             "       SUM(CASE WHEN q.state='ANSWERED' AND qp.answer=q.answer_id "
-            "                THEN %s ELSE 0 END) AS questions_points, "
+            "                THEN 1 ELSE 0 END) AS right_answers, "
             "       COUNT(*) AS answered_count "
             "FROM questions_poll qp "
             "JOIN questions q ON q.id = qp.question_id "
@@ -217,9 +215,9 @@ class StandingsRepository(object):
             "JOIN competitions c ON c.id = qp.competition_id "
             "WHERE um.league_id = %s {only_competition}"
             "GROUP BY c.code, qp.user_membership_id",
-            [points_per_result.QUESTIONS, league_id], competition_code)
+            [league_id], competition_code)
         return {
-            (row["code"], row["user_membership_id"]): (int(row["questions_points"] or 0), int(row["answered_count"] or 0))
+            (row["code"], row["user_membership_id"]): (int(row["right_answers"]), int(row["answered_count"]))
             for row in rows
         }
 

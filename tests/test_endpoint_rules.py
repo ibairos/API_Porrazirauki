@@ -7,13 +7,16 @@ reached a write method.
 import pytest
 
 from app import app
+from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK
 from app.database.repository import auth_repository
 from app.endpoints import endpoint_utils
 from app.endpoints.answers import answers as answers_module
 from app.endpoints.auth import sign_in as sign_in_module, sign_out as sign_out_module, sign_up as sign_up_module
 from app.endpoints.leagues import leagues as leagues_module, memberships as memberships_module
 from app.endpoints.lineups import lineups as lineups_module
+from app.endpoints.palmares import palmares as palmares_module
 from app.endpoints.points import points as points_module
+from app.endpoints.questions import questions as questions_module
 from app.endpoints.standings import standings as standings_module
 from app.model import AllLineupsItem, Answer, Competition, PlayerProgress, Question, QuestionState, Rider, \
     StageStandings, StandingsItem
@@ -44,8 +47,9 @@ def api(mocker):
         questions = mocker.patch.object(answers_module, "QuestionRepository", autospec=True).return_value
         answers = mocker.patch.object(answers_module, "QuestionsPollRepository", autospec=True).return_value
 
-        def set_state(self, state):
-            self.competitions.get_competition.return_value = Competition("Tour", 2026, state, "tour", 21, "TDF", "")
+        def set_state(self, state, kind=GRAND_TOUR):
+            self.competitions.get_competition.return_value = Competition(
+                "Tour", 2026, state, "tour", 21, "TDF", "", kind=kind, mountain_stages=[2])
 
     api = Api()
     api.set_state("NOT_STARTED")
@@ -126,6 +130,22 @@ def test_a_lineup_that_breaks_the_rules_is_rejected(client, api, body, reason):
     api.lineups.save_user_lineups.assert_not_called()
 
 
+@pytest.mark.parametrize("kind", [ONE_WEEK, ONE_DAY])
+@pytest.mark.parametrize("riders, status, reason", [
+    (range(1, 9), 200, None),              # 8 at 12.5 cost exactly 100
+    (range(1, 13), 400, "must have 8"),
+    ([*range(1, 8), 99], 400, "over budget")])
+def test_a_lineup_for_a_shorter_race_has_8_riders_within_100_million(client, api, kind, riders, status, reason):
+    api.set_state("NOT_STARTED", kind)
+
+    response = client.put(LINEUP_URL, json=lineup_of(*riders), headers=HEADERS)
+
+    assert response.status_code == status
+    assert api.lineups.save_user_lineups.called == (status == 200)
+    if reason:
+        assert reason in response.get_json(force=True)["description"]
+
+
 # ---- PUT /answers ---------------------------------------------------------
 
 @pytest.mark.parametrize("pairs", [[(1, 10), (2, 21)], [(1, 10)]])
@@ -192,9 +212,20 @@ def test_the_stages_mark_your_own_line(client, api, standings):
 
     response = client.get("/standings/tour/7/stages", headers=HEADERS)
 
-    assert response.get_json(force=True) == {"stages": [1, 2], "players": [
-        {"membershipId": 101, "user": "Ane", "positions": [2, 1], "points": [5, 60], "mine": False},
-        {"membershipId": 102, "user": "Ane", "positions": [1, 2], "points": [10, 20], "mine": True}]}
+    assert response.get_json(force=True) == {
+        "stages": [1, 2],
+        "players": [
+            {"membershipId": 101, "user": "Ane", "positions": [2, 1], "points": [5, 60], "mine": False},
+            {"membershipId": 102, "user": "Ane", "positions": [1, 2], "points": [10, 20], "mine": True}],
+        "jerseys": {"leader": 101, "green": 102, "mountain": None},
+        "dayWinner": {"stage": 2, "points": 55, "membershipIds": [101]}}
+
+
+def test_a_one_day_race_has_no_jerseys(client, api, standings):
+    api.set_state("STARTED", ONE_DAY)
+    standings.get_stage_standings.return_value = StageStandings([1], [PlayerProgress(101, "Ane", "me", [1], [5])])
+    response = client.get("/standings/tour/7/stages", headers=HEADERS).get_json(force=True)
+    assert (response["jerseys"], response["dayWinner"]) == (None, None)
 
 
 @pytest.mark.parametrize("url", ["/standings/tour/7", "/standings/tour/7/stages"])
@@ -220,13 +251,66 @@ def test_standings_mark_your_own_row_and_lead_to_each_lineup(client, api, standi
 def test_scoring_a_stage_tells_who_is_not_in_the_game(client, api, mocker):
     mocker.patch.object(points_module, "PointRepository", autospec=True)
     updater = mocker.patch.object(points_module, "PointUpdater", autospec=True).return_value
-    updater.update.return_value = ["Late REPLACEMENT"]
+    report = {"notInCompetition": ["Late REPLACEMENT"], "combative": [{"stage": 7, "rider": "Ane"}], "withoutCombative": []}
+    updater.update.return_value = report
     api.auth.admin_user.return_value = True
 
     response = client.put("/points/tour/7", json={"useAlternateSource": True}, headers=HEADERS)
 
-    assert response.get_json() == {"notInCompetition": ["Late REPLACEMENT"]}
+    assert response.get_json() == report
     updater.update.assert_called_once_with("tour", 7, False, True, False)
+
+
+@pytest.fixture
+def points(api, mocker):
+    """The updater and the points, for an admin."""
+    api.auth.admin_user.return_value = True
+    return (mocker.patch.object(points_module, "PointUpdater", autospec=True).return_value,
+            mocker.patch.object(points_module, "PointRepository", autospec=True).return_value)
+
+
+def test_the_admin_sees_and_says_the_most_combative_riders(client, points):
+    updater, points_db = points
+    points_db.get_combative_riders.return_value = {1: 5, 2: None}
+
+    assert client.get("/combative/tour", headers=HEADERS).get_json(force=True) == [
+        {"stage": 1, "riderId": 5}, {"stage": 2, "riderId": None}]
+    for rider_id in (8, None):
+        assert client.put("/combative/tour/2", json={"riderId": rider_id}, headers=HEADERS).status_code == 200
+        updater.set_combative_rider.assert_called_with("tour", 2, rider_id)
+
+
+def test_nobody_is_the_most_combative_by_mistake(client, api, points):
+    updater, _ = points
+    assert client.put("/combative/tour/2", json={}, headers=HEADERS).status_code == 400
+    api.auth.admin_user.return_value = False
+    assert client.put("/combative/tour/2", json={"riderId": 8}, headers=HEADERS).status_code == 403
+    assert client.get("/combative/tour", headers=HEADERS).status_code == 403
+    updater.set_combative_rider.assert_not_called()
+
+
+# ---- palmarés and questions ------------------------------------------------
+
+@pytest.mark.parametrize("query, status, kind", [
+    ("", 200, None), ("?kind=ONE_WEEK", 200, ONE_WEEK), ("?kind=TRACK", 400, None), ("?kind=", 400, None)])
+def test_the_palmares_can_be_of_one_kind_of_race(client, api, mocker, query, status, kind):
+    db = mocker.patch.object(palmares_module, "PalmaresRepository", autospec=True).return_value
+    db.get_palmares.return_value = []
+
+    assert client.get("/palmares/7" + query, headers=HEADERS).status_code == status
+
+    assert db.get_palmares.call_args_list == ([mocker.call(7, kind)] if status == 200 else [])
+
+
+@pytest.mark.parametrize("kind, status", [(GRAND_TOUR, 200), (ONE_WEEK, 200), (ONE_DAY, 400)])
+def test_a_one_day_race_has_no_questions(client, api, mocker, kind, status):
+    db = mocker.patch.object(questions_module, "QuestionRepository", autospec=True).return_value
+    api.set_state("NOT_STARTED", kind)
+    question = {"questionId": 0, "text": "Winner?", "state": "NOT_ANSWERED", "answers": [{"answerId": 0, "text": "A"}]}
+
+    assert client.put("/questions/tour", json={"question": question}, headers=HEADERS).status_code == status
+
+    assert db.add_question.called == (status == 200)
 
 
 # ---- sign-in and sign-up ---------------------------------------------------

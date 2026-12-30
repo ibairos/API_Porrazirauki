@@ -1,11 +1,11 @@
 # API_Porrazirauki
 
 The backend for [Porra Zirauki](https://porrazirauki.ddns.net), a
-fantasy-cycling prediction league. Before a stage race, players pick 12
-riders within a 150-million budget, one of them as captain, and answer
-prediction questions. This API stores lineups and leagues, reads the stage
-results from the races' own sites, turns them into points and serves
-standings.
+fantasy-cycling prediction league. Before a race, players pick riders within
+a budget, one of them as captain, and answer prediction questions: 12 riders
+and 150 million in the grand tours, 8 and 100 in the shorter races. This API
+stores lineups and leagues, reads the results from the races' own sites, turns
+them into points and serves standings.
 
 - **Who uses it:** a group of friends and friends of friends. It has run every
   season since 2019, with a few hundred registered players and 50–100 active
@@ -25,7 +25,7 @@ flowchart LR
     G -->|verify ID token at sign-in| F[Firebase Auth]
     Admin[Admin: score a stage] -->|PUT /points/comp/stage| G
     G --> U[PointUpdater]
-    U -->|official| O[Giro, Tour and Vuelta sites]
+    U -->|official| O["Each race's own site"]
     U -->|alternate| P[CQ Ranking + Wikipedia]
     U -->|validate, then one transaction| M
 ```
@@ -38,6 +38,7 @@ flowchart LR
 - `app/results/`: where results come from, one class per site, and how the
   names they use are matched with the game's riders.
 - `app/season/`: the command that brings in the teams and riders of a season.
+- `app/common/rules.py`: team size, budget and points of each kind of race.
 - `app/helper/point_updater.py`: the scoring pipeline. It reads a stage,
   validates every classification, then writes points, rider totals, the
   ideal team and the competition's last stage in a single transaction.
@@ -105,6 +106,7 @@ mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
 mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
+mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
 ```
 
 ### Run
@@ -208,6 +210,7 @@ list).
 | `migrations/001_indexes.sql`    | Adds hot-path indexes (PERF-009). Idempotent via a stored-procedure guard. |
 | `migrations/002_captain.sql`    | Adds the captain to lineups. Idempotent too. Earlier lineups have none.  |
 | `migrations/003_start_time_and_sessions.sql` | Adds the start time of a competition and the last visit of a session. Idempotent too. |
+| `migrations/004_kinds_of_race.sql` | Adds the kind of race of a competition, its mountain stages and the points of the most combative rider. Idempotent too. Earlier competitions are grand tours. |
 
 ### Applying migrations
 
@@ -217,11 +220,13 @@ mysql -u<user> -p <db> < create_tables.sql
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
 mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
+mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
 
 # Existing deployment (before restarting with the new code)
 mysql -u<user> -p <db> < migrations/001_indexes.sql
 mysql -u<user> -p <db> < migrations/002_captain.sql
 mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
+mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
 ```
 
 Re-running a migration is a no-op: a stored procedure checks
@@ -269,10 +274,29 @@ procedure pattern.
   opens it again. The admin types it in Spanish time. Clients get
   `secondsToStart` for their countdown, because their clock may be wrong.
 
+- **Each kind of race has its own rules** (`app/common/rules.py`), and
+  `competitions.kind` says which. The web app shows the ones of `GET /rules`
+  and gets the team size and the budget with each competition, so they are
+  written only once.
+
+  | | Grand tours | One-week races | One-day races |
+  |---|---|---|---|
+  | Riders and budget | 12, 150 million | 8, 100 million | 8, 100 million |
+  | Stage / race winner | 125 | 80 | 250 |
+  | Final overall winner | 500 | 250 | no |
+  | Most combative rider of a stage | 25 | 15 | no |
+  | Last rider of the final overall | 50 | 25 | no |
+  | Each right answer | 50 | 25 | no questions |
+
+  A one-day race is stage 1 of a competition with one stage. The competitions
+  until 2026 were played without points for the most combative rider and the
+  last one, and scoring one of their stages again doesn't add them.
+
 - **Game rules are enforced here, not only in the web app.** Lineups and
   answers can only be saved before the start, and other players' picks
   can only be read after it. `app/helper/poll_validator.py` checks that a
-  lineup has 12 different riders from the competition within budget, one of
+  lineup has as many different riders from the competition as its kind of race
+  asks for, within budget and one of
   them as captain, and that answers have one valid pick per question. A save
   replaces the previous picks in one transaction, behind a lock on the
   user's membership.
@@ -289,13 +313,30 @@ procedure pattern.
 
   | | Official (default) | Alternate (`useAlternateSource`) |
   |---|---|---|
-  | Tour, Vuelta | the feed of their live race page (JSON) | CQ Ranking: stages, final overall, points and mountains |
-  | Giro | its standings pages | Wikipedia: overall after each stage, best young rider and team |
-  | Ready | when the last rider is in: minutes after the winner on a flat stage, up to 45 in the mountains | the same evening |
+  | Tour, Vuelta, Paris-Roubaix, Liège | the feed of their live race page (JSON) | CQ Ranking: stages, final overall, points and mountains |
+  | Giro, Milano-Sanremo, Il Lombardia | their standings pages | Wikipedia: overall after each stage, best young rider and team |
+  | Itzulia | the files behind its standings page (JSON) | the same two |
+  | Ronde van Vlaanderen | CQ Ranking: its own site only has the top 10 | CQ Ranking |
+  | Ready | when the last rider is in: minutes after the winner on a flat stage, up to 45 in the mountains. The Itzulia, from half an hour to an hour and a half after the finish | the same evening |
   | Team time trials | Tour and Vuelta | no |
+
+  The code of the competition says which race it is: `OFFICIAL` in
+  `app/results/__init__.py` has the known ones, and the year goes after it
+  (`paris_roubaix_2027`).
 
   The jury can still correct a result after the finish, so an hour after the
   winner is a good moment to score. Scoring the stage again replaces it.
+
+  The pages of Milano-Sanremo and Il Lombardia don't say their year. Before
+  the race they still have last year's result, so it is compared with the one
+  CQ Ranking has of last year and refused if it is the same.
+
+- **The most combative rider never holds a stage back.** A jury chooses the
+  rider, and it can take until the next day to be published, so scoring a stage
+  also looks for the ones missing from the stages before it. The source is
+  the race's own site, and Wikipedia if it doesn't say. The response tells who
+  was added (`combative`) and which stages still have nobody
+  (`withoutCombative`). `PUT /combative/<comp>/<stage>` sets it by hand.
 
 - **Rider names.** Each site writes them its own way. `RiderFinder` compares
   them without order, case or accents, only with the riders registered in the
@@ -342,6 +383,14 @@ procedure pattern.
   stages so far, not stage by stage, so the last one always agrees. While a
   race is on, `/standings` also sends `previousPosition`: the position
   without the last stage.
+
+- **Jerseys.** The same answer says who wears each one
+  (`app/helper/jerseys.py`), worked out from those totals and not stored: the
+  leader's; the green one, for who does best day after day (25, 20, 16… for the
+  ten best of each stage); and the mountains one, for the most points in the
+  mountain stages. Nobody wears two. It also says who won the last stage.
+  Which ones are mountain stages is read from Wikipedia when the first stage is
+  scored (`competitions.mountain_stages`), and the admin can change it.
 
 ---
 

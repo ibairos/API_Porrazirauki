@@ -9,14 +9,17 @@ from unittest.mock import call, create_autospec
 
 import pytest
 
-from app.common import points_per_result
-from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException
+from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK, RULES
+from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException, \
+    StageNotInCompetitionException
 from app.helper import point_updater as module
 from app.helper.point_updater import PointUpdater
-from app.model import RaceResult, Rider, StageType
+from app.model import Competition, RaceResult, Rider, StageType
 from app.results import ResultsSource
+from app.results.wikipedia import Wikipedia
 
 REPOSITORIES = ["PointRepository", "CompetitionRepository", "RiderRepository"]
+TOUR = RULES[GRAND_TOUR]
 OUTSIDER = "Late REPLACEMENT"  # rides the race, but isn't in the game's
 
 
@@ -24,6 +27,8 @@ OUTSIDER = "Late REPLACEMENT"  # rides the race, but isn't in the game's
 def source(competition):
     source = create_autospec(ResultsSource, instance=True)
     source.competition = competition
+    source.wikipedia = create_autospec(Wikipedia, instance=True)
+    source.wikipedia.mountain_stages.return_value = [3, 6]
     return source
 
 
@@ -153,8 +158,8 @@ def test_update_reads_from_the_chosen_source(updater, competition, source, resul
 
 def test_update_writes_in_order_inside_one_unit(updater, competition, source, results, mocker):
     # The sources give whole classifications: only the first ones score.
-    source.stage.return_value = results(*range(1, len(points_per_result.STAGE_NORMAL) + 5))
-    source.overall.return_value = results(*range(1, len(points_per_result.STAGE_GC) + 5))
+    source.stage.return_value = results(*range(1, len(TOUR.stage) + 5))
+    source.overall.return_value = results(*range(1, len(TOUR.overall) + 5))
 
     writes = mocker.Mock()
     writes.attach_mock(updater.comp_db, "comp")
@@ -167,15 +172,15 @@ def test_update_writes_in_order_inside_one_unit(updater, competition, source, re
     write_calls = [c for c in writes.mock_calls if not c[0].split(".")[-1].startswith("get_")]
     assert [c[0] for c in write_calls] == [
         "comp.lock_competition", "points.delete_points", "points.add_points",
-        "comp.set_last_stage", "points.update_points",
+        "comp.set_last_stage", "comp.set_mountain_stages", "points.update_points",
         "riders.unset_ideal_riders", "riders.set_ideal_riders",
     ]
     # delete-before-add on the same stage is what makes a re-run replace
     # points instead of doubling them.
-    assert write_calls[1] == call.points.delete_points(code, 5)
+    assert write_calls[1] == call.points.delete_points(code, 5, combative=False)
     added = write_calls[2].args[0]
-    assert points_of(added) == [*((100 + i, points) for i, points in enumerate(points_per_result.STAGE_NORMAL)),
-                                *((100 + i, points) for i, points in enumerate(points_per_result.STAGE_GC))]
+    assert points_of(added) == [*((100 + i, points) for i, points in enumerate(TOUR.stage)),
+                                *((100 + i, points) for i, points in enumerate(TOUR.overall))]
 
 
 def test_update_tells_who_scored_without_being_in_the_competition(updater, competition, source, results):
@@ -183,16 +188,16 @@ def test_update_tells_who_scored_without_being_in_the_competition(updater, compe
     source.stage.return_value = [first, RaceResult(OUTSIDER, "Team", 2), *others]
     source.overall.return_value = [RaceResult(OUTSIDER, "Team", 1), second, *others]
 
-    assert updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False) == [OUTSIDER]
+    assert updater.update(competition.code, 5, is_ttt=False, use_alternate_source=False)["notInCompetition"] == [OUTSIDER]
 
     # Nobody gets those points: the others keep the ones of their position.
     added = points_of(updater.points_db.add_points.call_args.args[0])
-    assert added[:2] == [(100, points_per_result.STAGE_NORMAL[0]), (102, points_per_result.STAGE_NORMAL[2])]
-    assert len(added) == len(points_per_result.STAGE_NORMAL) + len(points_per_result.STAGE_GC) - 2
+    assert added[:2] == [(100, TOUR.stage[0]), (102, TOUR.stage[2])]
+    assert len(added) == len(TOUR.stage) + len(TOUR.overall) - 2
 
     # And the next update starts from scratch.
     source.stage.return_value = source.overall.return_value = results(*range(1, 30))
-    assert updater.update(competition.code, 6, is_ttt=False, use_alternate_source=False) == []
+    assert updater.update(competition.code, 6, is_ttt=False, use_alternate_source=False)["notInCompetition"] == []
 
 
 # ---- each kind of stage ---------------------------------------------------
@@ -200,7 +205,7 @@ def test_update_tells_who_scored_without_being_in_the_competition(updater, compe
 def test_last_stage_scores_without_the_overall(updater, source, results):
     source.stage.return_value = results(*range(1, 26))
 
-    assert len(updater.get_last_stage_points(source, 21)) == len(points_per_result.STAGE_NORMAL)
+    assert len(updater.get_last_stage_points(source, 21)) == len(TOUR.stage)
     source.overall.assert_not_called()
 
 
@@ -210,8 +215,8 @@ def test_team_time_trial_gives_the_team_position_to_all_its_riders(updater, sour
 
     items = updater.get_stage_ttt_points(source, 1)
 
-    first, second, third = points_per_result.STAGE_TTT
-    assert points_of(items)[:-len(points_per_result.STAGE_GC)] == [
+    first, second, third = TOUR.team_time_trial
+    assert points_of(items)[:-len(TOUR.overall)] == [
         (100, first), (101, first), (102, second), (103, second), (104, third), (105, third)]
 
 
@@ -228,19 +233,19 @@ def test_final_classifications(updater, source, results):
     items = points_of(updater.get_gc_points(source, 0))
 
     assert items == [
-        *((100 + i, points) for i, points in enumerate(points_per_result.FINAL_GC)),
-        (101, points_per_result.FINAL_GREEN[0]), (102, points_per_result.FINAL_YOUTH[0]),
-        (103, points_per_result.FINAL_KOM[0]),
-        *((100 + i, points_per_result.FINAL_TEAMS[0]) for i in range(8)),
-        (105, points_per_result.FINAL_FIRST_BASQUE[0]),  # and not the other one, who is 10th
+        *((100 + i, points) for i, points in enumerate(TOUR.final_overall)),
+        (101, TOUR.final_points), (102, TOUR.final_youth),
+        (103, TOUR.final_mountains),
+        *((100 + i, TOUR.final_team) for i in range(8)),
+        (105, TOUR.first_basque),  # and not the other one, who is 10th
     ]
 
 
 def test_the_bonuses_skip_who_is_not_in_the_competition(updater, competition):
     names = [RaceResult(name, "", 1) for name in (OUTSIDER, "Rider 5", "Rider 9")]
 
-    assert points_of(updater.get_first_basque_points(competition, names)) == [
-        (105, points_per_result.FINAL_FIRST_BASQUE[0])]
+    assert points_of(updater.get_first_basque_points(competition, names, 0)) == [
+        (105, TOUR.first_basque)]
     assert [i.rider_id for i in updater.get_teams_points(competition, names[:2])] == list(range(100, 108))
 
 
@@ -249,6 +254,219 @@ def test_winning_team_has_to_be_one(updater, competition, riders, problem):
     team = [RaceResult("Rider {}".format(i), "", 1) for i in riders]
     with pytest.raises(IncompleteResultsException, match=problem):
         updater.get_teams_points(competition, team)
+
+
+# ---- each kind of race ----------------------------------------------------
+
+@pytest.fixture
+def start(updater, source):
+    """start(ONE_WEEK): the race everything else is about, of 2027 unless it says another year."""
+    def start(kind, year=2027, **details):
+        race = Competition("Race", year, "STARTED", "race_{}".format(year), 1 if kind == ONE_DAY else 6, "R", "",
+                           kind=kind, **details)
+        source.competition = updater.comp_db.get_competition.return_value = race
+        updater.points_db.get_combative_riders.return_value = {}
+        source.combative.return_value = None
+        return race
+    return start
+
+
+def written(updater):
+    """[(rider, stage, points, combative)] of the last update."""
+    return [(item.rider_id, item.stage, item.points, item.combative)
+            for item in updater.points_db.add_points.call_args.args[0]]
+
+
+def test_a_one_day_race_is_its_result_and_the_first_basque(updater, start, source, results):
+    race = start(ONE_DAY)
+    source.stage.return_value = results(*range(1, 31))
+
+    report = updater.update(race.code, 1, is_ttt=False, use_alternate_source=False)
+
+    rules = RULES[ONE_DAY]
+    assert written(updater) == [*((100 + i, 1, points, False) for i, points in enumerate(rules.stage)),
+                                (105, 1, rules.first_basque, False)]
+    assert report == {"notInCompetition": [], "combative": [], "withoutCombative": []}
+    for read in (source.overall, source.final_overall, source.combative, source.wikipedia.mountain_stages):
+        read.assert_not_called()
+
+
+@pytest.mark.parametrize("kind, stage", [(ONE_DAY, 0), (ONE_DAY, 2), (ONE_WEEK, 7), (GRAND_TOUR, 7)])
+def test_a_stage_the_race_does_not_have_is_refused(updater, start, source, kind, stage):
+    race = start(kind)
+    with pytest.raises(StageNotInCompetitionException):
+        updater.update(race.code, stage, is_ttt=False, use_alternate_source=False)
+    assert_nothing_written(updater, race)
+    module.results_source.assert_not_called()
+
+
+def test_a_one_week_race_scores_with_its_own_tables(updater, start, source, results):
+    race = start(ONE_WEEK)
+    source.stage.return_value = source.overall.return_value = results(*range(1, 29))
+    rules = RULES[ONE_WEEK]
+
+    updater.update(race.code, 5, is_ttt=False, use_alternate_source=False)
+    assert [points for _, _, points, _ in written(updater)] == [*rules.stage, *rules.overall]
+
+    updater.update(race.code, 6, is_ttt=False, use_alternate_source=False)  # the last one
+    assert [points for _, _, points, _ in written(updater)] == [*rules.stage]
+
+
+def test_the_ideal_team_has_the_size_and_the_budget_of_the_race(updater, start, mocker):
+    ideal = mocker.patch.object(module, "fetch_ideal_team", autospec=True)
+    for kind, size, budget in ((GRAND_TOUR, 12, 1500), (ONE_WEEK, 8, 1000), (ONE_DAY, 8, 1000)):
+        updater.refresh(start(kind).code)
+        assert ideal.call_args.kwargs == {"max_items": size, "max_weight": budget}
+
+
+def test_the_last_rider_of_the_final_overall_scores(updater, start, source, results):
+    race = start(ONE_WEEK)
+    assert [(i.rider_id, i.stage, i.points) for i in updater.get_last_rider_points(race, results(*range(1, 29)))] == [
+        (127, 0, 25)]
+    # Nobody inherits them.
+    assert updater.get_last_rider_points(race, [*results(1), RaceResult(OUTSIDER, "", 2)]) == []
+    assert updater.outsiders == [OUTSIDER]
+    assert updater.get_last_rider_points(start(GRAND_TOUR, year=2026), results(1)) == []
+
+
+# ---- the most combative rider ---------------------------------------------
+
+@pytest.fixture
+def score(updater, source, results):
+    def score(race, stage, is_ttt=False):
+        source.stage.return_value = source.overall.return_value = results(*range(1, 29))
+        source.team_time_trial.return_value = results(1, 2, 3)
+        return updater.update(race.code, stage, is_ttt=is_ttt, use_alternate_source=False)
+    return score
+
+
+def awards(**riders):
+    """What a source answers: awards(s2="Rider 4", s3=None); it doesn't know the others yet."""
+    def combative(stage):
+        if "s{}".format(stage) not in riders:
+            raise IncompleteResultsException("not yet")
+        name = riders["s{}".format(stage)]
+        return None if name is None else RaceResult(name, "", 1)
+    return combative
+
+
+@pytest.mark.parametrize("kind, points", [(GRAND_TOUR, 25), (ONE_WEEK, 15)])
+def test_the_most_combative_rider_scores(updater, start, source, score, kind, points):
+    race = start(kind)
+    source.combative.side_effect = awards(s2="Rider 27")
+
+    report = score(race, 2)
+
+    assert written(updater)[-1] == (127, 2, points, True)
+    assert (report["combative"], report["withoutCombative"]) == ([{"stage": 2, "rider": "Rider 27"}], [])
+
+
+def test_each_stage_fills_in_the_ones_that_were_waiting(updater, start, source, score):
+    race = start(GRAND_TOUR)
+    updater.points_db.get_combative_riders.return_value = {1: 101, 2: None, 3: None, 4: None}
+    source.combative.side_effect = awards(s1="Rider 9", s2="Rider 22", s3=None, s5="Rider 25")
+
+    report = score(race, 5)
+
+    # The first stage already had one, and in the third there was no award.
+    assert [item for item in written(updater) if item[3]] == [(122, 2, 25, True), (125, 5, 25, True)]
+    assert report["withoutCombative"] == [{"stage": 4, "name": None}]
+    # Only the ones that are found replace what there was.
+    assert updater.points_db.delete_points.call_args_list == [
+        call(race.code, 5, combative=False), call(race.code, 2, combative=True), call(race.code, 5, combative=True)]
+
+
+def test_scoring_a_stage_again_keeps_its_rider_if_nobody_knows_better(updater, start, source, score):
+    race = start(GRAND_TOUR)
+    updater.points_db.get_combative_riders.return_value = {2: 101}
+    source.combative.side_effect = awards()
+
+    report = score(race, 2)
+
+    updater.points_db.delete_points.assert_called_once_with(race.code, 2, combative=False)
+    assert not any(item[3] for item in written(updater))
+    assert (report["combative"], report["withoutCombative"]) == ([], [])
+
+
+@pytest.mark.parametrize("name", [OUTSIDER, "Nobody KNOWN"])
+def test_a_combative_rider_the_game_does_not_have_is_reported(updater, start, source, score, name):
+    source.combative.side_effect = awards(s2=name)
+    report = score(start(GRAND_TOUR), 2)
+    assert (report["combative"], report["withoutCombative"]) == ([], [{"stage": 2, "name": name}])
+
+
+def test_a_combative_rider_out_of_the_competition_is_reported_only_with_the_stage(updater, start, source, score):
+    race = start(GRAND_TOUR)
+    updater.points_db.get_combative_riders.return_value = {1: None, 2: None}
+    source.combative.side_effect = awards(s1=OUTSIDER, s2="Nobody KNOWN", s3=None)
+    # A synonym can still fix the second one.
+    assert score(race, 3)["withoutCombative"] == [{"stage": 2, "name": "Nobody KNOWN"}]
+
+
+def test_whatever_happens_with_the_combative_rider_the_stage_is_scored(updater, start, source, score):
+    source.combative.side_effect = source.wikipedia.mountain_stages.side_effect = KeyError("they changed the page")
+    race = start(GRAND_TOUR)
+
+    score(race, 2)
+
+    assert len(written(updater)) == len(TOUR.stage) + len(TOUR.overall)
+    updater.comp_db.set_mountain_stages.assert_not_called()
+
+
+def test_a_team_time_trial_has_no_combative_rider(updater, start, source, score):
+    source.combative.side_effect = awards()
+    assert score(start(GRAND_TOUR), 1, is_ttt=True)["withoutCombative"] == []
+    source.combative.assert_not_called()
+
+
+def test_the_final_classifications_fill_in_the_last_combative_riders(updater, start, source):
+    race = start(GRAND_TOUR)
+    updater.points_db.get_combative_riders.return_value = {5: 101, 6: None}
+    source.combative.side_effect = awards(s6="Rider 3")
+    points, riders, missing = updater.get_combative_points(source, 0, is_ttt=False)
+    assert [(item.rider_id, item.stage) for item in points] == [(103, 6)]
+    assert missing == []
+
+
+def test_scoring_a_past_race_again_does_not_add_the_new_points(updater, start, source, score):
+    race = start(GRAND_TOUR, year=2026)
+    source.combative.side_effect = awards(s2="Rider 27")
+    score(race, 2)
+    assert not any(item[3] for item in written(updater))
+    source.combative.assert_not_called()
+    with pytest.raises(StageNotInCompetitionException):
+        updater.set_combative_rider(race.code, 2, 101)
+
+
+def test_the_combative_rider_can_be_said_by_hand(updater, start, mocker):
+    race = start(ONE_WEEK)
+    updater.points_db.get_combative_riders.return_value = {2: None, 3: 101}
+
+    updater.set_combative_rider(race.code, 3, 107)
+    updater.points_db.delete_points.assert_called_once_with(race.code, 3, combative=True)
+    assert written(updater) == [(107, 3, 15, True)]
+    updater.points_db.update_points.assert_called_once_with(race.code)
+
+    updater.points_db.add_points.reset_mock()
+    updater.set_combative_rider(race.code, 3, None)
+    updater.points_db.add_points.assert_not_called()
+    assert updater.points_db.delete_points.call_count == 2
+
+
+@pytest.mark.parametrize("kind, stage", [(GRAND_TOUR, 4), (GRAND_TOUR, 0), (ONE_DAY, 1)])
+def test_only_a_scored_stage_can_have_a_combative_rider(updater, start, kind, stage):
+    race = start(kind)
+    updater.points_db.get_combative_riders.return_value = {1: None, 3: None}
+    with pytest.raises(StageNotInCompetitionException):
+        updater.set_combative_rider(race.code, stage, 107)
+    updater.points_db.delete_points.assert_not_called()
+
+
+@pytest.mark.parametrize("known, saved", [(None, True), ([], False), ([5], False)])
+def test_the_mountain_stages_are_read_once(updater, start, source, score, known, saved):
+    race = start(GRAND_TOUR, mountain_stages=known)
+    score(race, 1)
+    assert updater.comp_db.set_mountain_stages.call_args_list == ([call(race.code, [3, 6])] if saved else [])
 
 
 # ---- get_points_for_results ----------------------------------------------

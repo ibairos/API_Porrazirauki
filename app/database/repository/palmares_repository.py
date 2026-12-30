@@ -1,4 +1,5 @@
 from collections import defaultdict
+from typing import Optional
 
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.standings_repository import StandingsRepository
@@ -10,8 +11,10 @@ class PalmaresRepository(object):
         self.competitions_db = CompetitionRepository()
         self.standings_db = StandingsRepository()
 
-    def get_palmares(self, league_id: int) -> list[PalmaresItem]:
+    def get_palmares(self, league_id: int, kind: Optional[str] = None) -> list[PalmaresItem]:
         """Total points of every player, and their result in each finished competition.
+
+        Of one kind of race, or of all of them.
 
         A running competition adds to the points but isn't a result yet, so
         nobody wins it before it ends.
@@ -23,6 +26,8 @@ class PalmaresRepository(object):
 
         all_standings = self.standings_db.get_all_standings(league_id)
         for competition in self.competitions_db.get_competitions():
+            if kind not in (None, competition.kind):
+                continue
             standings = all_standings.get(competition.code, [])
             for item in standings:
                 points[item.user] += item.points

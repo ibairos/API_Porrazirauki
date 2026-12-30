@@ -1,3 +1,5 @@
+from typing import Optional
+
 from app.database import DBAdapter, commit as db_commit
 from app.database.repository.exception import RiderInscriptionNotFoundException
 from app.model import PointsItem
@@ -48,11 +50,11 @@ class PointRepository(object):
                         code=competition_code,
                         ids=", ".join(str(rider_id) for rider_id in unresolved)))
             rows = [
-                (inscription_by_rider[point_item.rider_id], point_item.stage, point_item.points)
+                (inscription_by_rider[point_item.rider_id], point_item.stage, point_item.points, point_item.combative)
                 for point_item in points
             ]
             cursor.executemany(
-                "INSERT INTO points (rider_inscription_id, stage, points) VALUES (%s, %s, %s)",
+                "INSERT INTO points (rider_inscription_id, stage, points, combative) VALUES (%s, %s, %s, %s)",
                 rows,
             )
             db_commit(self.connection)
@@ -86,7 +88,22 @@ class PointRepository(object):
             cursor.execute(sql, (competition_code,))
             db_commit(self.connection)
 
-    def delete_points(self, competition_code: str, stage: int) -> None:
+    def get_combative_riders(self, competition_code: str) -> dict[int, Optional[int]]:
+        """The most combative rider of each stage with points, or None if nobody has got it yet."""
+        with self.connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT points.stage AS stage, MAX(CASE WHEN points.combative THEN rider_memberships.rider_id END) AS rider_id "
+                "FROM points "
+                "JOIN rider_inscriptions ON rider_inscriptions.id = points.rider_inscription_id "
+                "JOIN rider_memberships ON rider_memberships.id = rider_inscriptions.rider_membership_id "
+                "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) "
+                "AND points.stage > 0 "
+                "GROUP BY points.stage "
+                "ORDER BY points.stage", (competition_code,))
+            return {row["stage"]: row["rider_id"] for row in cursor.fetchall()}
+
+    def delete_points(self, competition_code: str, stage: int, combative: Optional[bool] = None) -> None:
+        """All the points of the stage; only the ones of the most combative rider, or all but those."""
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM points " \
                   "WHERE rider_inscription_id " \
@@ -97,5 +114,9 @@ class PointRepository(object):
                   " WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
                   ")" \
                   " AND stage=%s"
-            cursor.execute(sql, (competition_code, stage))
+            params = [competition_code, stage]
+            if combative is not None:
+                sql += " AND combative=%s"
+                params.append(combative)
+            cursor.execute(sql, params)
             db_commit(self.connection)

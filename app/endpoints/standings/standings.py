@@ -3,6 +3,7 @@ from flask import request
 from flask.views import MethodView
 from app.database.repository.standings_repository import StandingsRepository
 from app.endpoints.endpoint_utils import EndpointUtils
+from app.helper.jerseys import get_day_winner, get_jerseys
 
 
 class Standings(MethodView):
@@ -39,4 +40,7 @@ class StandingsByStage(MethodView):
         return self.utils.success_response(json.dumps({
             "stages": standings.stages,
             "players": [
-                {**player.get_external_model(), "mine": player.uid == uid} for player in standings.players]}))
+                {**player.get_external_model(), "mine": player.uid == uid} for player in standings.players],
+            # With only one stage, all of them would just say who won it.
+            "jerseys": None if competition.one_day else get_jerseys(standings, competition.mountain_stages),
+            "dayWinner": None if competition.one_day else get_day_winner(standings)}))

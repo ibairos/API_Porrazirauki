@@ -2,19 +2,25 @@ from __future__ import annotations
 
 import re
 
-from selectolax.lexbor import LexborHTMLParser
+from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.database.repository.exception import IncompleteResultsException
 from app.model import Competition, RaceResult
 from app.results.cq_ranking import cq_page
 from app.results.source import ResultsSource
-from app.results.wikipedia import Wikipedia
 
-# How each race is called there, and the months in which it can start.
+# How each race is called there, and the months in which it can start. The whole
+# name: the under-23 races only add a word to it.
 RACES = {
     "giro_d_italia": ("Giro d.?Italia", (5, 4)),
     "tour_de_france": ("Tour de France", (7, 6)),
     "vuelta_a_espana": ("Vuelta a España", (8, 9)),
+    "itzulia": ("Itzulia Basque Country", (4, 3)),
+    "milano_sanremo": ("Milano ?- ?Sanremo", (3,)),
+    "ronde_van_vlaanderen": ("Ronde van Vlaanderen", (4, 3)),
+    "paris_roubaix": ("Paris ?- ?Roubaix", (4,)),
+    "liege_bastogne_liege": ("Liège ?- ?Bastogne ?- ?Liège", (4,)),
+    "il_lombardia": ("Il Lombardia", (10,)),
 }
 
 
@@ -27,10 +33,11 @@ class IndependentResults(ResultsSource):
 
     def __init__(self, competition: Competition):
         super().__init__(competition)
-        self.wikipedia = Wikipedia(competition)
         self.links = None
 
     def stage(self, stage: int) -> list[RaceResult]:
+        if self.competition.one_day:
+            return self._rows(cq_page(self._race().attributes["href"]))
         return self._results(r"Stage {} :".format(stage))
 
     def overall(self, stage: int) -> list[RaceResult]:
@@ -66,15 +73,20 @@ class IndependentResults(ResultsSource):
 
     def _race_links(self) -> list[tuple[str, str]]:
         """(title, link) of every stage and final classification of the race."""
+        row = self._race()
+        while row.tag != "tr":
+            row = row.parent
+        page = cq_page(row.css_first('a[href*="tour.asp"]').attributes["href"])
+        return [(link.text(strip=True), link.attributes["href"]) for link in page.css('a[href*="race.asp"]')]
+
+    def _race(self) -> LexborNode:
+        """The race in the calendar: a link to its result, in the same row as the one to its stages."""
         name, months = RACES[self.competition.race]
         for month in months:
             calendar = cq_page("RaceCal.asp?year={}&month={}".format(self.competition.year, month))
-            for row in calendar.css("tr"):
-                race, stages = row.css_first('a[href*="race.asp"]'), row.css_first('a[href*="tour.asp"]')
-                if race and stages and re.fullmatch(name, race.text(strip=True)):
-                    page = cq_page(stages.attributes["href"])
-                    return [(link.text(strip=True), link.attributes["href"])
-                            for link in page.css('a[href*="race.asp"]')]
+            for race in calendar.css('a[href*="race.asp"]'):
+                if re.fullmatch(name, race.text(strip=True)):
+                    return race
         raise IncompleteResultsException(
             "CQ Ranking doesn't have {} {}. Nothing was written.".format(
                 self.competition.name, self.competition.year))
