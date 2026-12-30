@@ -1,24 +1,20 @@
 from flask import request
-from flask_restful import Resource, reqparse
+from flask.views import MethodView
 
 from app.database.repository.rider_repository import RiderRepository
 from app.utils.logger import Logger
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
 
-parser = reqparse.RequestParser()
-parser.add_argument('x-auth-token', location='headers')
 
-
-class RidersCountry(Resource):
+class RidersCountry(MethodView):
     def __init__(self):
         self.db = RiderRepository()
         self.utils = EndpointUtils()
         self.logger = Logger(__name__)
 
     def post(self):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         if not request.is_json:
             return self.utils.bad_request()

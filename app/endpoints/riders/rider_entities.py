@@ -1,16 +1,14 @@
 import json
 
-from flask_restful import Resource, reqparse
+from flask import request
+from flask.views import MethodView
 
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.utils.logger import Logger
 
-parser = reqparse.RequestParser()
-parser.add_argument('x-auth-token', location='headers')
 
-
-class RiderEntities(Resource):
+class RiderEntities(MethodView):
     """Admin listing of every rider entity, independent of competition membership.
 
     GET /riders only returns riders registered to a competition (it INNER JOINs
@@ -25,8 +23,7 @@ class RiderEntities(Resource):
         self.logger = Logger(__name__)
 
     def get(self):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
 
         riders = self.db.get_all_rider_entities()

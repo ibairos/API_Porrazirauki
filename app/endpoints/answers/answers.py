@@ -1,6 +1,6 @@
 import json
-from flask_restful import Resource, reqparse
 from flask import request
+from flask.views import MethodView
 from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.utils.logger import Logger
@@ -8,11 +8,8 @@ from app.endpoints.endpoint_utils import EndpointUtils
 from app.helper.poll_validator import validate_answers
 from app.model import UserAnswer
 
-parser = reqparse.RequestParser()
-parser.add_argument('x-auth-token', location='headers')
 
-
-class Answers(Resource):
+class Answers(MethodView):
     def __init__(self):
         self.db = QuestionsPollRepository()
         self.questions_db = QuestionRepository()
@@ -20,8 +17,7 @@ class Answers(Resource):
         self.logger = Logger(__name__)
 
     def get(self, competition_code: str, league_id: int):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_competition_exists(competition_code)
         # Until the start, rivals could still copy what they see here.
         self.utils.assert_competition_started(competition_code)
@@ -37,8 +33,7 @@ class Answers(Resource):
             json.dumps({"questions": external_questions, "answers": external_user_polls}))
 
     def put(self, competition_code: str, league_id: int):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_competition_exists(competition_code)
         self.utils.assert_competition_not_started(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
@@ -53,8 +48,7 @@ class Answers(Resource):
         return self.utils.success_response()
 
     def post(self, competition_code: str):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         self.utils.assert_competition_started(competition_code)
         if not request.is_json:

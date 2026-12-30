@@ -1,11 +1,11 @@
 import os
 
 from flask import send_from_directory
-from flask_restful import Resource
+from flask.views import MethodView
 from app import app
 
 
-class Favicon(Resource):
+class Favicon(MethodView):
 
     @staticmethod
     def get():

@@ -1,6 +1,6 @@
 import json
-from flask_restful import Resource, reqparse
 from flask import request
+from flask.views import MethodView
 from app.database.repository.team_repository import TeamRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 from app.model import Rider
@@ -8,11 +8,8 @@ from app.database.repository.team_name_repository import TeamNameRepository
 from app.model import TeamSynonym
 from app.utils.logger import Logger
 
-parser = reqparse.RequestParser()
-parser.add_argument('x-auth-token', location='headers')
 
-
-class TeamSynonyms(Resource):
+class TeamSynonyms(MethodView):
     def __init__(self):
         self.teams_db = TeamRepository()
         self.names_db = TeamNameRepository()
@@ -20,8 +17,7 @@ class TeamSynonyms(Resource):
         self.logger = Logger(__name__)
 
     def post(self, competition_code: str):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         self.utils.assert_competition_not_started(competition_code)
         if not request.is_json:
@@ -37,8 +33,7 @@ class TeamSynonyms(Resource):
         ))
 
     def put(self):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         if not request.is_json:
             return self.utils.bad_request()

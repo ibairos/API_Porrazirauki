@@ -1,22 +1,19 @@
 import json
 
-from flask_restful import Resource, reqparse
+from flask import request
+from flask.views import MethodView
 
 from app.database.repository.auth_repository import AuthRepository
 from app.endpoints.endpoint_utils import EndpointUtils
 
-parser = reqparse.RequestParser()
-parser.add_argument('x-auth-token', location='headers')
 
-
-class Users(Resource):
+class Users(MethodView):
     def __init__(self):
         self.db = AuthRepository()
         self.utils = EndpointUtils()
 
     def get(self, league_id: int):
-        args = parser.parse_args()
-        uid = self.utils.assert_logged_in(args.get('x-auth-token'))
+        uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         users = self.db.get_users(league_id)
 

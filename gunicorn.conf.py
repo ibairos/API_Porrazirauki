@@ -6,9 +6,11 @@ loglevel = 'info'
 errorlog = "-"
 accesslog = "-"
 
+# {request_id}e: the entry of the WSGI environ set in app/__init__.py. The same
+# id opens every line the app logs for that request.
 access_log_format = (
     '%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" '
-    '[ReqID:%(request_id)s]'
+    '[ReqID:%({request_id}e)s]'
 )
 
 # Only nginx, on the same machine, talks to gunicorn. On 0.0.0.0 every device
@@ -28,5 +30,3 @@ timeout = 3 * 60  # 3 minutes
 keepalive = 5
 
 capture_output = True
-
-log_class = 'app.utils.gunicorn_logger.CustomGunicornLogger'

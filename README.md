@@ -12,14 +12,14 @@ standings.
   each season. It has never been advertised.
 - **Frontend:** [porrazirauki-react](https://github.com/ibairos/porrazirauki-react)
   (React + TypeScript).
-- **Stack:** Python, Flask-RESTful, MySQL (PyMySQL + DBUtils pool), Firebase
+- **Stack:** Python, Flask, MySQL (PyMySQL + DBUtils pool), Firebase
   Admin for auth, gunicorn behind nginx on a Raspberry Pi. pytest suite in CI.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    W[React app] -->|REST + x-auth-token| G[gunicorn / Flask-RESTful]
+    W[React app] -->|REST + x-auth-token| G[gunicorn / Flask]
     G --> R[Repositories]
     R --> M[(MySQL)]
     G -->|verify ID token at sign-in| F[Firebase Auth]
@@ -30,8 +30,9 @@ flowchart LR
     U -->|validate, then one transaction| M
 ```
 
-- `app/endpoints/`: one Flask-RESTful resource per area (leagues, lineups,
-  questions, points, standings, admin tools).
+- `app/endpoints/`: one class per area (leagues, lineups, questions, points,
+  standings, admin tools), a Flask `MethodView` with a function per HTTP
+  method. `__init__.py` has the list of addresses.
 - `app/database/repository/`: SQL access, one repository per table group,
   sharing one pooled connection per request.
 - `app/results/`: where results come from, one class per site, and how the
@@ -246,10 +247,13 @@ procedure pattern.
   `app.database.repository.exception.APIException` raised anywhere in
   the stack is translated to a JSON error response by the
   `@app.errorhandler(APIException)` registered in `app/__init__.py`;
-  endpoints do not need per-error try/except chains. `PorraApi` in
-  `app/endpoints/__init__.py` is what lets them through: plain
-  Flask-RESTful answers 500 to exceptions it doesn't know, except in
-  debug mode.
+  endpoints do not need per-error try/except chains. Next to it, the
+  handler of `HTTPException` answers Flask's own errors in JSON too: an
+  unknown address (404), a wrong method (405) or a bug (500).
+
+- **One id per request.** It opens every line the app logs and closes the
+  one gunicorn writes at the end, so all the lines of a request can be found
+  with `grep`. It comes from the `X-Request-ID` header if there is one.
 
 - **Identity comes from the token.** Sign-in and sign-up use the uid in
   the verified Firebase token and ignore the one in the request body.

@@ -1,3 +1,4 @@
+import json
 import os
 import uuid
 
@@ -12,6 +13,7 @@ import firebase_admin
 from firebase_admin import credentials
 from flask import Flask, g, request
 from flask_cors import CORS
+from werkzeug.exceptions import HTTPException
 
 from app.config import Config
 from app.database.db_adapter import register_teardown as _register_db_teardown
@@ -32,6 +34,16 @@ def _handle_api_exception(e: APIException):
     without the endpoint being explicitly aware of every error type.
     """
     return e.to_api_output()
+
+
+@app.errorhandler(HTTPException)
+def _handle_http_exception(e: HTTPException):
+    """Answer JSON instead of Flask's web page, also when the code breaks (500)."""
+    response = e.get_response()  # keeps headers like Allow
+    response.data = json.dumps({"message": e.name if e.code == 500 else e.description})
+    response.content_type = "application/json"
+    return response
+
 
 # Parse CORS_ORIGINS: '*' keeps today's permissive behavior, while a
 # comma-separated list restricts to exactly those origins. Whitespace is
@@ -56,8 +68,8 @@ def init_firebase() -> None:
     """Initialize the default Firebase Admin app from the service-account file.
 
     Called by the WSGI entry point (``pz.py``) rather than at import time, so
-    that importing any ``app.*`` module (tests, scripts, the gunicorn master
-    loading ``log_class``) doesn't read credentials or start Firebase.
+    that importing any ``app.*`` module (tests, scripts) doesn't read
+    credentials or start Firebase.
     Safe to call more than once.
     """
     try:
@@ -80,8 +92,11 @@ def set_request_id() -> None:
     Runs inside the request context, so g is valid for the entire request
     lifetime (unlike the previous WSGI middleware which set it inside a
     short-lived app_context that was torn down before the request began).
+    gunicorn writes its access log after that, when g is gone, so it takes the
+    id from the WSGI environ (``access_log_format`` in ``gunicorn.conf.py``).
     """
     g.request_id = request.headers.get('X-Request-ID') or generate_request_id()
+    request.environ['request_id'] = g.request_id
 
 
 from app import endpoints  # noqa: E402  (must come after app/config init)
