@@ -28,8 +28,7 @@ class Questions(MethodView):
         self.utils.assert_admin(uid)
         competition = self.utils.assert_competition_exists(competition_code)
         self.utils.assert_competition_not_started(competition_code)
-        # In a one-day race questions are worth nothing.
-        if not request.is_json or competition.one_day:
+        if not request.is_json or not competition.rules.question:
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 

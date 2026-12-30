@@ -1,8 +1,9 @@
 from collections import defaultdict
+from typing import Optional
 
 from app.database import DBAdapter, commit as db_commit, transaction
 from app.database.repository.league_repository import LeagueRepository
-from app.model import AllLineupsItem, Rider
+from app.model import AllLineupsItem, Competition, Rider
 
 
 class RidersPollRepository(object):
@@ -10,16 +11,16 @@ class RidersPollRepository(object):
         self.connection = DBAdapter().connection
         self.league_db = LeagueRepository()
 
-    def get_lineups(self, league_id: int, competition_code: str) -> list[AllLineupsItem]:
-        return self._all_lineups(league_id, competition_code, self._fetch_league_lineups(league_id, competition_code))
+    def get_lineups(self, league_id: int, competition: Competition) -> list[AllLineupsItem]:
+        return self._all_lineups(league_id, competition.code, self._fetch_league_lineups(league_id, competition))
 
-    def get_lineups_by_stage(self, league_id: int, competition_code: str, stage: int) -> list[AllLineupsItem]:
-        lineups = self._fetch_league_lineups(league_id, competition_code)
-        stage_points = self._fetch_stage_points(competition_code, stage)
+    def get_lineups_by_stage(self, league_id: int, competition: Competition, stage: int) -> list[AllLineupsItem]:
+        lineups = self._fetch_league_lineups(league_id, competition)
+        stage_points = self._fetch_stage_points(competition.code, stage)
         for riders in lineups.values():
             for rider in riders:
                 rider.points = stage_points.get(rider.inscription_id, 0)
-        return self._all_lineups(league_id, competition_code, lineups)
+        return self._all_lineups(league_id, competition.code, lineups)
 
     def _all_lineups(self, league_id: int, competition_code: str, lineups: dict[int, list[Rider]]) -> list[AllLineupsItem]:
         return [
@@ -41,7 +42,7 @@ class RidersPollRepository(object):
             return cursor.fetchall()
 
     def save_user_lineups(self, uid: str, competition_code: str, league_id: int, riders: list[Rider],
-                          captain_id: int) -> None:
+                          captain_id: Optional[int]) -> None:
         """Replace the user's lineup; if anything fails, the previous one stays."""
         with transaction(), self.connection.cursor() as cursor:
             self.league_db.lock_user_membership(uid, league_id)
@@ -76,10 +77,15 @@ class RidersPollRepository(object):
         return self._fetch_lineups(competition_code, "riders_poll.user_membership_id=%s", user_membership_id)[
             user_membership_id]
 
-    def _fetch_league_lineups(self, league_id: int, competition_code: str) -> dict[int, list[Rider]]:
+    def _fetch_league_lineups(self, league_id: int, competition: Competition) -> dict[int, list[Rider]]:
         """Everyone's riders in one query: one per player adds up on the Raspberry Pi."""
         players = "riders_poll.user_membership_id IN (SELECT id FROM user_memberships WHERE league_id=%s)"
-        return self._fetch_lineups(competition_code, players, league_id)
+        lineups = self._fetch_lineups(competition.code, players, league_id)
+        if not competition.rules.captain:
+            # Chosen before the admin took the captain away from the race.
+            for rider in (rider for riders in lineups.values() for rider in riders):
+                rider.captain = False
+        return lineups
 
     def _fetch_lineups(self, competition_code: str, players: str, players_id: int) -> dict[int, list[Rider]]:
         """The riders of each user_membership_id, the most expensive first.

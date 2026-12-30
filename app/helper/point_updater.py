@@ -78,7 +78,9 @@ class PointUpdater(object):
             # Serialize against a concurrent run on the same competition, so a
             # double-submit can't clear and re-insert the stage twice over.
             self.comp_db.lock_competition(competition.code)
-            self.points_db.delete_points(competition.code, stage, combative=False)
+            # Kept for when the source has nobody. In a race that no longer has one, they go with the rest.
+            self.points_db.delete_points(competition.code, stage,
+                                         combative=False if competition.rules.combative else None)
             for item in combative:
                 self.points_db.delete_points(competition.code, item.stage, combative=True)
             self.points_db.add_points([*points, *combative], competition.code)
@@ -200,7 +202,7 @@ class PointUpdater(object):
     def get_mountain_stages(self, source: ResultsSource) -> Optional[list[int]]:
         """Read once, with the first stage. They only decide a jersey, so they can wait for the next one too."""
         competition = source.competition
-        if competition.one_day or competition.mountain_stages is not None:
+        if not competition.rules.jerseys or competition.mountain_stages is not None:
             return None
         try:
             return source.wikipedia.mountain_stages()
@@ -303,6 +305,8 @@ class PointUpdater(object):
     def get_first_basque_points(self, competition: Competition, results: list[RaceResult],
                                 stage: int) -> list[PointsItem]:
         """The first one of the competition's riders."""
+        if not competition.rules.first_basque:
+            return []
         for result in results:
             rider = self.get_rider_finder(competition).find(result.name)
             if rider and rider.country == "Basque Country":

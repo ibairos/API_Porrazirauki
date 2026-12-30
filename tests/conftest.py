@@ -13,6 +13,7 @@ os.environ.setdefault("FLASK_ENV", "testing")
 import pymysql  # noqa: E402
 import pytest  # noqa: E402
 
+from app.common.rules import FIRST_BASQUE, JERSEYS, QUESTIONS  # noqa: E402
 from app.model import Competition, RaceResult  # noqa: E402
 
 
@@ -27,7 +28,9 @@ def no_db_or_network(monkeypatch):
 
 @pytest.fixture
 def competition():
-    return Competition("Tour de France", 2026, "STARTED", "tour_de_france_2026", 21, "TDF", "")
+    """With what the races until 2026 had: no captain, most combative rider or last rider."""
+    return Competition("Tour de France", 2026, "STARTED", "tour_de_france_2026", 21, "TDF", "",
+                       features=[QUESTIONS, FIRST_BASQUE, JERSEYS])
 
 
 @pytest.fixture

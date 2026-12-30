@@ -2,14 +2,35 @@
 
 The web app gets them from ``GET /rules``, so this is the only copy. The tables
 of points are Tropela's (tropela.eus).
+
+Each competition can leave out some of its features (``FEATURES``), so its own
+rules are ``Competition.rules``, not the ones of its kind.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 
 GRAND_TOUR = "GRAND_TOUR"
 ONE_WEEK = "ONE_WEEK"
 ONE_DAY = "ONE_DAY"
+
+QUESTIONS = "QUESTIONS"
+CAPTAIN = "CAPTAIN"
+COMBATIVE = "COMBATIVE"
+LAST_RIDER = "LAST_RIDER"
+FIRST_BASQUE = "FIRST_BASQUE"
+JERSEYS = "JERSEYS"
+
+# What the admin can switch off in a competition, and the rule that says it's off when it's 0.
+FEATURES = {
+    QUESTIONS: "question",
+    CAPTAIN: "captain",
+    COMBATIVE: "combative",
+    LAST_RIDER: "last_rider",
+    FIRST_BASQUE: "first_basque",
+    JERSEYS: "jerseys",
+}
 
 # The "stage" with the points of the final classifications.
 FINAL_STAGE = 0
@@ -44,6 +65,25 @@ class Rules:
     last_rider: int = 0  # of the final overall
 
     question: int = 0
+    captain: bool = True
+    jerseys: bool = True  # the players' ones, and the winner of the day
+
+    # Possible, but a competition only has them if the admin says so.
+    unusual_features: tuple[str, ...] = ()
+
+    @property
+    def features(self) -> list[str]:
+        """The ones that these rules have."""
+        return [feature for feature, rule in FEATURES.items() if getattr(self, rule)]
+
+    @property
+    def usual_features(self) -> list[str]:
+        return [feature for feature in self.features if feature not in self.unusual_features]
+
+    def only_with(self, features: Collection[str]) -> Rules:
+        """The same rules without the rest of the features."""
+        return replace(self, **{rule: type(getattr(self, rule))()  # 0 or False
+                                for feature, rule in FEATURES.items() if feature not in features})
 
     def get_external_model(self) -> dict:
         return {
@@ -61,6 +101,8 @@ class Rules:
             "finalTeam": self.final_team,
             "lastRider": self.last_rider,
             "question": self.question,
+            "features": self.features,
+            "usualFeatures": self.usual_features,
         }
 
 
@@ -101,5 +143,7 @@ RULES: dict[str, Rules] = {
         last_rider=25,
         question=25,
     ),
-    ONE_DAY: Rules(team_size=8, budget=100, stage=SMALL_RACE, first_basque=40),
+    # With only one stage, the jerseys would just say who won it.
+    ONE_DAY: Rules(team_size=8, budget=100, stage=SMALL_RACE, first_basque=40, question=25, jerseys=False,
+                   unusual_features=(QUESTIONS,)),
 }

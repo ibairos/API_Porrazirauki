@@ -13,7 +13,7 @@ from app.model import Question, Rider, UserAnswer
 
 
 def validate_lineup(selected: list[Rider], captain_id: object, available: list[Rider], rules: Rules) -> None:
-    """Raise unless ``selected`` is a full, affordable team from ``available``, with a captain.
+    """Raise unless ``selected`` is a full, affordable team from ``available``, with a captain if the race has one.
 
     ``available`` is every rider inscribed in the competition, with the values
     stored for it. ``captain_id`` is raw JSON, like the rider ids.
@@ -34,7 +34,7 @@ def validate_lineup(selected: list[Rider], captain_id: object, available: list[R
         raise InvalidLineupException(f"Lineup is over budget: {total}")
     # Required, not optional: a page from before captains existed would save
     # without one, and the player would lose the bonus without noticing.
-    if captain_id not in rider_ids:
+    if rules.captain and captain_id not in rider_ids:
         raise InvalidLineupException("Lineup must have one of its riders as captain")
 
 

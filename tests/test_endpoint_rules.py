@@ -7,7 +7,7 @@ reached a write method.
 import pytest
 
 from app import app
-from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK
+from app.common.rules import CAPTAIN, GRAND_TOUR, JERSEYS, ONE_DAY, ONE_WEEK, QUESTIONS
 from app.database.repository import auth_repository
 from app.endpoints import endpoint_utils
 from app.endpoints.answers import answers as answers_module
@@ -47,9 +47,9 @@ def api(mocker):
         questions = mocker.patch.object(answers_module, "QuestionRepository", autospec=True).return_value
         answers = mocker.patch.object(answers_module, "QuestionsPollRepository", autospec=True).return_value
 
-        def set_state(self, state, kind=GRAND_TOUR):
+        def set_state(self, state, kind=GRAND_TOUR, features=None):
             self.competitions.get_competition.return_value = Competition(
-                "Tour", 2026, state, "tour", 21, "TDF", "", kind=kind, mountain_stages=[2])
+                "Tour", 2026, state, "tour", 21, "TDF", "", kind=kind, mountain_stages=[2], features=features)
 
     api = Api()
     api.set_state("NOT_STARTED")
@@ -146,6 +146,14 @@ def test_a_lineup_for_a_shorter_race_has_8_riders_within_100_million(client, api
         assert reason in response.get_json(force=True)["description"]
 
 
+@pytest.mark.parametrize("captain", [None, 3, [1], 500])
+def test_a_race_without_captain_saves_none_whatever_the_page_sends(client, api, captain):
+    api.set_state("NOT_STARTED", features=[QUESTIONS])
+    response = client.put(LINEUP_URL, json=lineup_of(*range(1, 13), captain=captain), headers=HEADERS)
+    assert response.status_code == 200
+    assert api.lineups.save_user_lineups.call_args.args[-1] is None
+
+
 # ---- PUT /answers ---------------------------------------------------------
 
 @pytest.mark.parametrize("pairs", [[(1, 10), (2, 21)], [(1, 10)]])
@@ -221,11 +229,13 @@ def test_the_stages_mark_your_own_line(client, api, standings):
         "dayWinner": {"stage": 2, "points": 55, "membershipIds": [101]}}
 
 
-def test_a_one_day_race_has_no_jerseys(client, api, standings):
-    api.set_state("STARTED", ONE_DAY)
+@pytest.mark.parametrize("kind, features, shown", [
+    (ONE_DAY, None, False), (GRAND_TOUR, None, True), (GRAND_TOUR, [JERSEYS], True), (GRAND_TOUR, [CAPTAIN], False)])
+def test_only_a_race_with_jerseys_has_them(client, api, standings, kind, features, shown):
+    api.set_state("STARTED", kind, features)
     standings.get_stage_standings.return_value = StageStandings([1], [PlayerProgress(101, "Ane", "me", [1], [5])])
     response = client.get("/standings/tour/7/stages", headers=HEADERS).get_json(force=True)
-    assert (response["jerseys"], response["dayWinner"]) == (None, None)
+    assert (response["jerseys"] is not None, response["dayWinner"] is not None) == (shown, shown)
 
 
 @pytest.mark.parametrize("url", ["/standings/tour/7", "/standings/tour/7/stages"])
@@ -302,10 +312,12 @@ def test_the_palmares_can_be_of_one_kind_of_race(client, api, mocker, query, sta
     assert db.get_palmares.call_args_list == ([mocker.call(7, kind)] if status == 200 else [])
 
 
-@pytest.mark.parametrize("kind, status", [(GRAND_TOUR, 200), (ONE_WEEK, 200), (ONE_DAY, 400)])
-def test_a_one_day_race_has_no_questions(client, api, mocker, kind, status):
+@pytest.mark.parametrize("kind, features, status", [
+    (GRAND_TOUR, None, 200), (ONE_WEEK, None, 200), (ONE_DAY, None, 400), (ONE_DAY, [QUESTIONS], 200),
+    (GRAND_TOUR, [CAPTAIN], 400)])
+def test_a_question_can_only_be_added_to_a_race_with_questions(client, api, mocker, kind, features, status):
     db = mocker.patch.object(questions_module, "QuestionRepository", autospec=True).return_value
-    api.set_state("NOT_STARTED", kind)
+    api.set_state("NOT_STARTED", kind, features)
     question = {"questionId": 0, "text": "Winner?", "state": "NOT_ANSWERED", "answers": [{"answerId": 0, "text": "A"}]}
 
     assert client.put("/questions/tour", json={"question": question}, headers=HEADERS).status_code == status

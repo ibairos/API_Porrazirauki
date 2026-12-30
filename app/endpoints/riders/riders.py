@@ -18,9 +18,9 @@ class Riders(MethodView):
     def get(self, competition_code: str = None, league_id: int = None):
         uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         if competition_code and league_id:
-            self.utils.assert_competition_exists(competition_code)
+            competition = self.utils.assert_competition_exists(competition_code)
             self.utils.assert_user_in_league(uid, league_id)
-            riders = self.db.get_riders_by_competition_and_user(uid, competition_code, league_id)
+            riders = self.db.get_riders_by_competition_and_user(uid, competition, league_id)
         else:
             riders = self.db.get_all_riders()
 

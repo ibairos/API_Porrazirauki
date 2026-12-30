@@ -1,7 +1,7 @@
 """How the three totals become standings. The queries themselves need MySQL."""
 import pytest
 
-from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK
+from app.common.rules import CAPTAIN, FEATURES, GRAND_TOUR, ONE_DAY, ONE_WEEK, QUESTIONS
 from app.database.repository import standings_repository
 from app.database.repository.standings_repository import StandingsRepository
 from app.model import Competition
@@ -26,27 +26,30 @@ def standings(mocker):
     return build
 
 
-def lineup(code, player_id, name, points, riders=12, captain=(0, 0), kind=GRAND_TOUR):
+def lineup(code, player_id, name, points, riders=12, captain=(0, 0), kind=GRAND_TOUR, features=None):
     # A membership id that differs from the user id: penalties go by user, answers by membership.
-    return {"code": code, "kind": kind,
+    return {"code": code, "kind": kind, "features": features,
             "user_membership_id": player_id + 100, "user_id": player_id, "username": name, "uid": f"uid-{player_id}",
             "lineup_points": points, "lineup_value": 149.5, "rider_count": riders,
             "captain_points": captain[0], "captain_value": captain[1]}
 
 
-def race(players, state="STARTED", questions=(), captains=None):
+def race(players, state="STARTED", questions=(), captains=None, without=()):
     """Rows of a race given as {name: {stage: points}}, and the competition itself."""
+    features = [feature for feature in FEATURES if feature not in without]
     captains = captains or {}
     lineups, stages = [], []
     for player_id, (name, points) in enumerate(players.items(), 1):
         by_stage, value = captains.get(name, ({}, 0))
-        lineups.append(lineup("tour", player_id, name, sum(points.values()), captain=(sum(by_stage.values()), value)))
+        lineups.append(lineup("tour", player_id, name, sum(points.values()), captain=(sum(by_stage.values()), value),
+                              features=",".join(features)))
         stages += [{"user_membership_id": player_id + 100, "stage": stage, "points": stage_points,
                     "captain_points": by_stage.get(stage, 0), "captain_value": value if stage in by_stage else None}
                    for stage, stage_points in points.items()]
     questions = [{"code": "tour", "user_membership_id": list(players).index(name) + 101, "right_answers": points,
                   "answered_count": 1} for name, points in questions]
-    return dict(lineups=lineups, questions=questions, stages=stages), Competition("Tour", 2026, state, "tour", 21, "TDF", "")
+    return dict(lineups=lineups, questions=questions, stages=stages), Competition(
+        "Tour", 2026, state, "tour", 21, "TDF", "", features=features)
 
 
 def progress(db, competition):
@@ -120,27 +123,44 @@ def test_there_are_no_stages_before_the_start(standings):
     assert progress(standings(**rows), tour) == ([], {"Ane": [], "Jon": []})
 
 
-def previous(db):
+def previous(db, competition):
     items = db.get_standings("tour", 7)
     names = {item.user_membership_id: item.user for item in items}
     return [item.user for item in items], {
-        names[player]: position for player, position in db.get_previous_positions("tour", 7, items).items()}
+        names[player]: position for player, position in db.get_previous_positions(competition, 7, items).items()}
 
 
 def test_the_previous_positions_leave_out_only_the_last_stage(standings):
-    rows, _ = race({"Ane": {9: 60, 10: 0}, "Jon": {9: 50, 10: 40}, "Miren": {9: 0, 10: 5}}, questions=[("Miren", 2)])
+    rows, tour = race({"Ane": {9: 60, 10: 0}, "Jon": {9: 50, 10: 40}, "Miren": {9: 0, 10: 5}}, questions=[("Miren", 2)])
     # The question was already there before stage 10, so Miren led and still does.
-    assert previous(standings(**rows)) == (["Miren", "Jon", "Ane"], {"Miren": 1, "Ane": 2, "Jon": 3})
+    assert previous(standings(**rows), tour) == (["Miren", "Jon", "Ane"], {"Miren": 1, "Ane": 2, "Jon": 3})
 
 
 def test_the_final_classifications_are_the_last_stage(standings):
-    rows, _ = race({"Ane": {20: 10, 21: 5, 0: 50}, "Jon": {20: 5, 21: 15, 0: 0}})
-    assert previous(standings(**rows)) == (["Ane", "Jon"], {"Jon": 1, "Ane": 2})
+    rows, tour = race({"Ane": {20: 10, 21: 5, 0: 50}, "Jon": {20: 5, 21: 15, 0: 0}})
+    assert previous(standings(**rows), tour) == (["Ane", "Jon"], {"Jon": 1, "Ane": 2})
 
 
 def test_the_first_stage_has_nothing_to_compare_with(standings):
-    rows, _ = race({"Ane": {1: 10}, "Jon": {1: 20}})
-    assert previous(standings(**rows)) == (["Jon", "Ane"], {})
+    rows, tour = race({"Ane": {1: 10}, "Jon": {1: 20}})
+    assert previous(standings(**rows), tour) == (["Jon", "Ane"], {})
+
+
+@pytest.mark.parametrize("without, final, by_stage, before", [
+    ((), {"Ane": 170, "Jon": 45}, {"Ane": [60, 120], "Jon": [40, 45]}, {"Ane": 1, "Jon": 2}),
+    ((QUESTIONS,), {"Ane": 120, "Jon": 45}, {"Ane": [60, 120], "Jon": [40, 45]}, {"Ane": 1, "Jon": 2}),
+    # What they chose while there was one doesn't count anywhere.
+    ((QUESTIONS, CAPTAIN), {"Jon": 45, "Ane": 40}, {"Ane": [20, 40], "Jon": [40, 45]}, {"Jon": 1, "Ane": 2})])
+def test_a_race_without_questions_or_captain_counts_none(standings, without, final, by_stage, before):
+    rows, tour = race({"Ane": {1: 20, 2: 20}, "Jon": {1: 40, 2: 5}}, questions=[("Ane", 1)],
+                      captains={"Ane": ({1: 20, 2: 20}, 5.0)}, without=without)
+    db = standings(**rows)
+
+    assert {item.user: item.points for item in db.get_standings("tour", 7)} == final
+    assert [item.captain_bonus for item in db.get_standings("tour", 7) if item.user == "Ane"] == [
+        0 if CAPTAIN in without else 80]
+    assert totals(db, tour) == by_stage
+    assert previous(db, tour) == (list(final), before)
 
 
 def test_questions_add_points_and_penalties_take_them(standings):
@@ -159,7 +179,7 @@ def test_questions_add_points_and_penalties_take_them(standings):
 
 @pytest.mark.parametrize("kind, riders, complete, questions_points", [
     (GRAND_TOUR, 12, True, 150), (GRAND_TOUR, 8, False, 150), (ONE_WEEK, 8, True, 75), (ONE_WEEK, 7, False, 75),
-    (ONE_DAY, 8, True, 0)])
+    (ONE_DAY, 8, True, 0)])  # it can have them, but only if the admin says so
 def test_each_kind_of_race_has_its_team_size_and_its_questions(standings, kind, riders, complete, questions_points):
     db = standings([lineup("race", 1, "Ane", 100, riders=riders, kind=kind)],
                    questions=[{"code": "race", "user_membership_id": 101, "right_answers": 3, "answered_count": 5}])

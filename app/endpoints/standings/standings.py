@@ -17,7 +17,7 @@ class Standings(MethodView):
         self.utils.assert_user_in_league(uid, league_id)
         standings = self.db.get_standings(competition_code, league_id)
         # What the last stage changed is news only while the race is on.
-        previous = self.db.get_previous_positions(competition_code, league_id, standings) \
+        previous = self.db.get_previous_positions(competition, league_id, standings) \
             if competition.state == "STARTED" else {}
 
         return self.utils.success_response(json.dumps([
@@ -36,11 +36,11 @@ class StandingsByStage(MethodView):
         competition = self.utils.comp_db.get_competition(competition_code)
         self.utils.assert_user_in_league(uid, league_id)
         standings = self.db.get_stage_standings(competition, league_id)
+        jerseys = competition.rules.jerseys
 
         return self.utils.success_response(json.dumps({
             "stages": standings.stages,
             "players": [
                 {**player.get_external_model(), "mine": player.uid == uid} for player in standings.players],
-            # With only one stage, all of them would just say who won it.
-            "jerseys": None if competition.one_day else get_jerseys(standings, competition.mountain_stages),
-            "dayWinner": None if competition.one_day else get_day_winner(standings)}))
+            "jerseys": get_jerseys(standings, competition.mountain_stages) if jerseys else None,
+            "dayWinner": get_day_winner(standings) if jerseys else None}))

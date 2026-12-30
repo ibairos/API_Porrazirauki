@@ -9,7 +9,7 @@ from unittest.mock import call, create_autospec
 
 import pytest
 
-from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK, RULES
+from app.common.rules import COMBATIVE, FEATURES, GRAND_TOUR, ONE_DAY, ONE_WEEK, RULES
 from app.database.repository.exception import IncompleteResultsException, RiderNotFoundException, \
     StageNotInCompetitionException
 from app.helper import point_updater as module
@@ -176,8 +176,9 @@ def test_update_writes_in_order_inside_one_unit(updater, competition, source, re
         "riders.unset_ideal_riders", "riders.set_ideal_riders",
     ]
     # delete-before-add on the same stage is what makes a re-run replace
-    # points instead of doubling them.
-    assert write_calls[1] == call.points.delete_points(code, 5, combative=False)
+    # points instead of doubling them. This race has no most combative rider
+    # to keep, so all the points go.
+    assert write_calls[1] == call.points.delete_points(code, 5, combative=None)
     added = write_calls[2].args[0]
     assert points_of(added) == [*((100 + i, points) for i, points in enumerate(TOUR.stage)),
                                 *((100 + i, points) for i, points in enumerate(TOUR.overall))]
@@ -260,9 +261,9 @@ def test_winning_team_has_to_be_one(updater, competition, riders, problem):
 
 @pytest.fixture
 def start(updater, source):
-    """start(ONE_WEEK): the race everything else is about, of 2027 unless it says another year."""
-    def start(kind, year=2027, **details):
-        race = Competition("Race", year, "STARTED", "race_{}".format(year), 1 if kind == ONE_DAY else 6, "R", "",
+    """start(ONE_WEEK): the race everything else is about."""
+    def start(kind, **details):
+        race = Competition("Race", 2027, "STARTED", "race_2027", 1 if kind == ONE_DAY else 6, "R", "",
                            kind=kind, **details)
         source.competition = updater.comp_db.get_competition.return_value = race
         updater.points_db.get_combative_riders.return_value = {}
@@ -326,7 +327,17 @@ def test_the_last_rider_of_the_final_overall_scores(updater, start, source, resu
     # Nobody inherits them.
     assert updater.get_last_rider_points(race, [*results(1), RaceResult(OUTSIDER, "", 2)]) == []
     assert updater.outsiders == [OUTSIDER]
-    assert updater.get_last_rider_points(start(GRAND_TOUR, year=2026), results(1)) == []
+    assert updater.get_last_rider_points(start(GRAND_TOUR, features=[]), results(1)) == []
+
+
+@pytest.mark.parametrize("kind", [GRAND_TOUR, ONE_WEEK, ONE_DAY])
+def test_a_race_with_no_features_scores_only_its_results(updater, start, source, score, results, kind):
+    race = start(kind, features=[])
+    rules = RULES[kind]
+    score(race, 1)
+    assert [points for _, _, points, _ in written(updater)] == [*rules.stage, *rules.overall]
+    source.wikipedia.mountain_stages.assert_not_called()  # only for a jersey
+    assert updater.get_first_basque_points(race, results(*range(1, 11)), 1) == []
 
 
 # ---- the most combative rider ---------------------------------------------
@@ -428,11 +439,14 @@ def test_the_final_classifications_fill_in_the_last_combative_riders(updater, st
     assert missing == []
 
 
-def test_scoring_a_past_race_again_does_not_add_the_new_points(updater, start, source, score):
-    race = start(GRAND_TOUR, year=2026)
+def test_a_race_without_a_most_combative_rider_gives_no_points_and_loses_the_ones_it_had(
+        updater, start, source, score):
+    race = start(GRAND_TOUR, features=[feature for feature in FEATURES if feature != COMBATIVE])
+    updater.points_db.get_combative_riders.return_value = {2: 101}
     source.combative.side_effect = awards(s2="Rider 27")
     score(race, 2)
     assert not any(item[3] for item in written(updater))
+    updater.points_db.delete_points.assert_called_once_with(race.code, 2, combative=None)
     source.combative.assert_not_called()
     with pytest.raises(StageNotInCompetitionException):
         updater.set_combative_rider(race.code, 2, 101)

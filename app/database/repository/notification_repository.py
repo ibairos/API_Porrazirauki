@@ -23,14 +23,16 @@ class NotificationRepository(object):
         Notification]:
         notifications = list()
         for competition in list(filter(lambda c: c.state == "NOT_STARTED", competitions)):
-            if not self.riders_poll_db.fetch_user_lineups(user_membership_id, competition.code):
+            lineup = self.riders_poll_db.fetch_user_lineups(user_membership_id, competition.code)
+            # Without a captain it was saved before the admin added one to the race.
+            if not lineup or (competition.rules.captain and not any(rider.captain for rider in lineup)):
                 notifications.append(Notification(NotificationCode.LINEUP_NOT_DONE, competition))
         return notifications
 
     def get_questions_not_answered_notification(self, user_membership_id: int, competitions: list[Competition]) -> list[
         Notification]:
         notifications = list()
-        for competition in list(filter(lambda c: c.state == "NOT_STARTED" and not c.one_day, competitions)):
+        for competition in list(filter(lambda c: c.state == "NOT_STARTED" and c.has_questions, competitions)):
             if not self.questions_poll_db.fetch_user_answers(user_membership_id, competition.code):
                 notifications.append(Notification(NotificationCode.QUESTIONS_NOT_ANSWERED, competition))
         return notifications

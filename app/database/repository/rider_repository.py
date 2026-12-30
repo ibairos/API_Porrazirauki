@@ -5,7 +5,7 @@ from app.database.repository.exception import RiderMembershipNotFoundException, 
 from app.database.repository.rider_name_repository import RiderNameRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository
-from app.model import Rider
+from app.model import Competition, Rider
 from app.model import RiderAndSynonyms
 
 
@@ -17,13 +17,13 @@ class RiderRepository(object):
         self.polls_db = RidersPollRepository()
         self.competitions_db = CompetitionRepository()
 
-    def get_riders_by_competition_and_user(self, uid: str, competition_code: str, league_id: int) -> list[Rider]:
-        all_riders = self.get_riders_by_competition(competition_code)
-        selected_riders = self.get_selected_riders(uid, competition_code, league_id)
+    def get_riders_by_competition_and_user(self, uid: str, competition: Competition, league_id: int) -> list[Rider]:
+        all_riders = self.get_riders_by_competition(competition.code)
+        selected_riders = self.get_selected_riders(uid, competition.code, league_id)
         for rider in all_riders:
             if rider.rider_id in selected_riders:
                 rider.selected = True
-                rider.captain = selected_riders[rider.rider_id]
+                rider.captain = competition.rules.captain and selected_riders[rider.rider_id]
         return all_riders
 
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:

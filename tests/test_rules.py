@@ -3,9 +3,8 @@ import pytest
 
 from app import app
 from app.common.rules import GRAND_TOUR, ONE_DAY, ONE_WEEK, RULES
-from app.database.repository import competition_repository, notification_repository
+from app.database.repository import competition_repository
 from app.database.repository.competition_repository import CompetitionRepository
-from app.database.repository.notification_repository import NotificationRepository
 from app.model import Competition
 
 ROW = {"name": "Itzulia", "year": 2027, "state": "NOT_STARTED", "code": "itzulia_2027", "number_of_stages": 6,
@@ -14,8 +13,8 @@ ROW = {"name": "Itzulia", "year": 2027, "state": "NOT_STARTED", "code": "itzulia
 SENT = {"code": "itzulia_2027", "year": 2027, "kind": ONE_WEEK, "numberOfStages": 6}
 
 
-def race(kind, year=2027, stages=6):
-    return Competition("Race", year, "STARTED", "race_{}".format(year), stages, "R", "", kind=kind)
+def race(kind, stages=6):
+    return Competition("Race", 2027, "STARTED", "race_2027", stages, "R", "", kind=kind)
 
 
 def test_the_rules_can_be_read_without_an_account():
@@ -24,7 +23,7 @@ def test_the_rules_can_be_read_without_an_account():
     assert list(rules) == [GRAND_TOUR, ONE_WEEK, ONE_DAY]
     assert {kind: (rule["teamSize"], rule["budget"], rule["combative"], rule["lastRider"], rule["question"])
             for kind, rule in rules.items()} == {
-        GRAND_TOUR: (12, 150, 25, 50, 50), ONE_WEEK: (8, 100, 15, 25, 25), ONE_DAY: (8, 100, 0, 0, 0)}
+        GRAND_TOUR: (12, 150, 25, 50, 50), ONE_WEEK: (8, 100, 15, 25, 25), ONE_DAY: (8, 100, 0, 0, 25)}
     assert (rules[GRAND_TOUR]["stage"][0], rules[ONE_WEEK]["stage"][0], rules[ONE_DAY]["stage"][0]) == (125, 80, 250)
 
 
@@ -35,30 +34,9 @@ def test_a_better_position_is_never_worth_less(kind):
         assert list(points) == sorted(set(points), reverse=True)
 
 
-@pytest.mark.parametrize("year, combative, last_rider", [(2026, 0, 0), (2027, 25, 50)])
-def test_past_races_keep_the_rules_they_were_played_with(year, combative, last_rider):
-    rules = race(GRAND_TOUR, year).rules
-    assert (rules.combative, rules.last_rider) == (combative, last_rider)
-    assert (rules.stage, rules.final_overall, rules.question) == (
-        RULES[GRAND_TOUR].stage, RULES[GRAND_TOUR].final_overall, 50)
-
-
 @pytest.mark.parametrize("kind, stages, expected", [(ONE_WEEK, 6, [0, 1, 2, 3, 4, 5, 6]), (ONE_DAY, 1, [1])])
 def test_only_stage_races_have_final_classifications(kind, stages, expected):
     assert [stage for stage in range(-1, 9) if race(kind, stages=stages).has_stage(stage)] == expected
-
-
-def test_nobody_is_told_to_answer_the_questions_of_a_one_day_race(mocker):
-    for name in ("CompetitionRepository", "LeagueRepository", "RidersPollRepository", "QuestionsPollRepository"):
-        mocker.patch.object(notification_repository, name)
-    notifications = NotificationRepository()
-    notifications.riders_poll_db.fetch_user_lineups.return_value = []
-    notifications.questions_poll_db.fetch_user_answers.return_value = []
-    notifications.competition_db.get_competitions.return_value = [
-        Competition.from_db_object({**ROW, "code": kind, "kind": kind}) for kind in (ONE_WEEK, ONE_DAY)]
-
-    assert [(told.code.name, told.competition.code) for told in notifications.get_notifications("me", 7)] == [
-        ("LINEUP_NOT_DONE", ONE_WEEK), ("LINEUP_NOT_DONE", ONE_DAY), ("QUESTIONS_NOT_ANSWERED", ONE_WEEK)]
 
 
 def test_the_web_app_is_told_how_to_build_the_lineup():

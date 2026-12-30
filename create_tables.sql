@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS competitions (
   logo_url VARCHAR(200),
   starts_at DATETIME NULL, -- UTC
   kind VARCHAR(20) NOT NULL DEFAULT 'GRAND_TOUR', -- a key of app/common/rules.py
-  mountain_stages VARCHAR(100) NULL -- "3,6,10". NULL: not known yet
+  mountain_stages VARCHAR(100) NULL, -- "3,6,10". NULL: not known yet
+  features VARCHAR(200) NULL -- "QUESTIONS,CAPTAIN", from app/common/rules.py. NULL: the usual ones of its kind
 );
 
 CREATE TABLE IF NOT EXISTS questions (

@@ -4,7 +4,7 @@ from typing import Optional
 from app.database import DBAdapter
 from app.model import Competition, PlayerProgress, StageStandings, StandingsItem
 from app.common.captain import captain_bonus
-from app.common.rules import FINAL_STAGE, RULES
+from app.common.rules import FINAL_STAGE
 
 
 class LineupProgress(object):
@@ -56,7 +56,7 @@ class StandingsRepository(object):
         standings, with questions and penalties.
         """
         standings = self.get_standings(competition.code, league_id)
-        progress = self._get_progress(competition.code, league_id)
+        progress = self._get_progress(competition, league_id)
         stages = self._get_scored_stages(competition.code)
         finished = competition.state == "FINISHED" or FINAL_STAGE in stages
         stages = [stage for stage in stages if stage != FINAL_STAGE]
@@ -79,17 +79,18 @@ class StandingsRepository(object):
                            positions[item.user_membership_id], points[item.user_membership_id])
             for item in standings])
 
-    def get_previous_positions(self, competition_code: str, league_id: int, standings: list[StandingsItem]) -> dict[int, int]:
+    def get_previous_positions(self, competition: Competition, league_id: int,
+                               standings: list[StandingsItem]) -> dict[int, int]:
         """By user_membership_id, where each player would be without the last stage.
 
         Only the stage is taken away, not the questions answered since then,
         so the difference is what that stage changed. Empty while there is
         nothing before it to compare with.
         """
-        stages = self._get_scored_stages(competition_code)
+        stages = self._get_scored_stages(competition.code)
         if len(stages) < 2:
             return {}
-        progress = self._get_progress(competition_code, league_id)
+        progress = self._get_progress(competition, league_id)
         return self._positions(standings, {
             item.user_membership_id:
                 item.points - item.lineup_points + progress[item.user_membership_id].after(stages[:-1])
@@ -113,7 +114,7 @@ class StandingsRepository(object):
             [], competition_code)
         return sorted((row["stage"] for row in rows), key=lambda stage: (stage == FINAL_STAGE, stage))
 
-    def _get_progress(self, competition_code: str, league_id: int) -> dict[int, LineupProgress]:
+    def _get_progress(self, competition: Competition, league_id: int) -> dict[int, LineupProgress]:
         """By user_membership_id. Players whose riders have no points yet get an empty one."""
         rows = self._rows(
             "SELECT rp.user_membership_id AS user_membership_id, "
@@ -128,12 +129,12 @@ class StandingsRepository(object):
             "JOIN competitions c ON c.id = rp.competition_id "
             "WHERE um.league_id = %s {only_competition}"
             "GROUP BY rp.user_membership_id, p.stage",
-            [league_id], competition_code)
+            [league_id], competition.code)
         progress: dict[int, LineupProgress] = defaultdict(LineupProgress)
         for row in rows:
             player = progress[row["user_membership_id"]]
             player.points[row["stage"]] = int(row["points"])
-            player.captain_points[row["stage"]] = int(row["captain_points"])
+            player.captain_points[row["stage"]] = int(row["captain_points"]) if competition.rules.captain else 0
             # Missing in the stages where the captain got nothing.
             if row["captain_value"] is not None:
                 player.captain_value = float(row["captain_value"])
@@ -145,11 +146,11 @@ class StandingsRepository(object):
 
         standings: dict[str, list[StandingsItem]] = defaultdict(list)
         for row in self._get_lineup_totals(league_id, competition_code):
-            code, rules = row["code"], RULES[row["kind"]]
+            code, rules = row["code"], Competition.from_db_object(row).rules
             right_answers, answered_count = question_totals.get((code, row["user_membership_id"]), (0, 0))
             questions_points = right_answers * rules.question
             penalty_points = penalties.get((code, row["user_id"]), 0)
-            bonus = captain_bonus(int(row["captain_points"]), float(row["captain_value"]))
+            bonus = captain_bonus(int(row["captain_points"]), float(row["captain_value"])) if rules.captain else 0
             lineup_points = int(row["lineup_points"] or 0) + bonus
             standings[code].append(StandingsItem(
                 position=0,
@@ -178,6 +179,7 @@ class StandingsRepository(object):
         return self._rows(
             "SELECT c.code AS code, "
             "       c.kind AS kind, "
+            "       c.features AS features, "
             "       um.id AS user_membership_id, "
             "       um.user_id AS user_id, "
             "       users.name AS username, "
@@ -194,7 +196,7 @@ class StandingsRepository(object):
             "JOIN rider_inscriptions ri ON ri.id = rp.rider_inscription_id "
             "JOIN competitions c ON c.id = rp.competition_id "
             "WHERE um.league_id = %s {only_competition}"
-            "GROUP BY c.code, c.kind, um.id, um.user_id, users.name, users.uid",
+            "GROUP BY c.code, c.kind, c.features, um.id, um.user_id, users.name, users.uid",
             [league_id], competition_code)
 
     def _get_question_totals(self, league_id: int, competition_code: Optional[str]) -> dict[tuple[str, int], tuple[int, int]]:

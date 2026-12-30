@@ -1,12 +1,10 @@
-"""The points of the most combative riders, on a real database in memory: what the queries do is what matters."""
-import sqlite3
-from contextlib import closing
-
+"""The points of the most combative riders, on a real database in memory."""
 import pytest
 
 from app.database.repository import point_repository
 from app.database.repository.point_repository import PointRepository
 from app.model import PointsItem
+from tests.memory_db import memory_db
 
 TABLES = """
 CREATE TABLE competitions (id INTEGER PRIMARY KEY, code TEXT);
@@ -21,32 +19,9 @@ INSERT INTO rider_inscriptions VALUES (100, 1, 0), (200, 2, 0), (300, 3, 0), (40
 """
 
 
-class Cursor(object):
-    """PyMySQL's way of asking, on top of SQLite's."""
-    def __init__(self, connection):
-        self.cursor = connection.cursor()
-        self.fetchall = self.cursor.fetchall
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.cursor.close()
-
-    def execute(self, sql, params=()):
-        self.cursor.execute(sql.replace("%s", "?"), params)
-
-    def executemany(self, sql, rows):
-        self.cursor.executemany(sql.replace("%s", "?"), rows)
-
-
 @pytest.fixture
 def repository(mocker):
-    with closing(sqlite3.connect(":memory:")) as database:
-        database.row_factory = sqlite3.Row
-        database.executescript(TABLES)
-        connection = mocker.patch.object(point_repository, "DBAdapter").return_value.connection
-        connection.cursor.side_effect = lambda: Cursor(database)
+    with memory_db(mocker, point_repository, TABLES) as database:
         repository = PointRepository()
         for code in ("tour", "giro"):
             repository.add_points([

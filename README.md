@@ -102,11 +102,7 @@ cp /path/to/firebase-admin.json ./auth.json
 # or point FIREBASE_CERT at an absolute path in .env
 
 # 6. Bootstrap the schema (once per fresh DB)
-mysql -u<user> -p <db> < create_tables.sql
-mysql -u<user> -p <db> < migrations/001_indexes.sql
-mysql -u<user> -p <db> < migrations/002_captain.sql
-mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
-mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
+cat create_tables.sql migrations/*.sql | mysql -u<user> -p <db>
 ```
 
 ### Run
@@ -211,22 +207,16 @@ list).
 | `migrations/002_captain.sql`    | Adds the captain to lineups. Idempotent too. Earlier lineups have none.  |
 | `migrations/003_start_time_and_sessions.sql` | Adds the start time of a competition and the last visit of a session. Idempotent too. |
 | `migrations/004_kinds_of_race.sql` | Adds the kind of race of a competition, its mountain stages and the points of the most combative rider. Idempotent too. Earlier competitions are grand tours. |
+| `migrations/005_features.sql` | Adds what each competition has: questions, captain, most combative rider… Idempotent too. Earlier competitions keep what they were played with. |
 
 ### Applying migrations
 
 ```bash
 # Fresh install
-mysql -u<user> -p <db> < create_tables.sql
-mysql -u<user> -p <db> < migrations/001_indexes.sql
-mysql -u<user> -p <db> < migrations/002_captain.sql
-mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
-mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
+cat create_tables.sql migrations/*.sql | mysql -u<user> -p <db>
 
 # Existing deployment (before restarting with the new code)
-mysql -u<user> -p <db> < migrations/001_indexes.sql
-mysql -u<user> -p <db> < migrations/002_captain.sql
-mysql -u<user> -p <db> < migrations/003_start_time_and_sessions.sql
-mysql -u<user> -p <db> < migrations/004_kinds_of_race.sql
+cat migrations/*.sql | mysql -u<user> -p <db>
 ```
 
 Re-running a migration is a no-op: a stored procedure checks
@@ -286,18 +276,32 @@ procedure pattern.
   | Final overall winner | 500 | 250 | no |
   | Most combative rider of a stage | 25 | 15 | no |
   | Last rider of the final overall | 50 | 25 | no |
-  | Each right answer | 50 | 25 | no questions |
+  | Each right answer | 50 | 25 | 25 |
 
-  A one-day race is stage 1 of a competition with one stage. The competitions
-  until 2026 were played without points for the most combative rider and the
-  last one, and scoring one of their stages again doesn't add them.
+  A one-day race is stage 1 of a competition with one stage.
+
+- **Each competition has its own features.** The admin chooses among the
+  questions, the captain, the most combative rider, the last rider, the first
+  Basque and the jerseys: `competitions.features`, of the list in
+  `app/common/rules.py`. NULL means the usual ones of its kind of race: all
+  that it can have, except the questions of a one-day race.
+  `Competition.rules` are the rules of its kind without the features it
+  doesn't have, so whatever reads them needs to know nothing about features.
+
+  They can change during the race. The captain and the questions are worked
+  out when the standings are read, so those change at once, and nobody's picks
+  are deleted. The other points are saved with each stage, so they change when
+  it is scored again.
+
+  `hasQuestions`, in `GET /competitions`, is true once the admin has also
+  added the first question. Until then no player is sent to answer them.
 
 - **Game rules are enforced here, not only in the web app.** Lineups and
   answers can only be saved before the start, and other players' picks
   can only be read after it. `app/helper/poll_validator.py` checks that a
   lineup has as many different riders from the competition as its kind of race
-  asks for, within budget and one of
-  them as captain, and that answers have one valid pick per question. A save
+  asks for, within budget and one of them as captain if there is one, and
+  that answers have one valid pick per question. A save
   replaces the previous picks in one transaction, behind a lock on the
   user's membership.
 
