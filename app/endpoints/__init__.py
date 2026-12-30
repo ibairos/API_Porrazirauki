@@ -9,7 +9,7 @@ from app.endpoints.notifications import Notifications
 from app.endpoints.palmares import Palmares
 from app.endpoints.penalties.penalties import Penalties
 from app.endpoints.points import Combative, Points
-from app.endpoints.questions import Questions
+from app.endpoints.questions import CopyQuestions, EditQuestion, Questions
 from app.endpoints.rider_synonyms import RiderSynonyms
 from app.endpoints.riders import RiderEntities, Riders, RidersCountry, RidersPreview
 from app.endpoints.rules import Rules
@@ -41,6 +41,8 @@ add_endpoint(Points, "/points/<string:competition_code>", "/points/<string:compe
 add_endpoint(Combative, "/combative/<string:competition_code>", "/combative/<string:competition_code>/<int:stage>")
 add_endpoint(Questions, "/questions/<string:competition_code>",
              "/questions/<string:competition_code>/<int:league_id>")
+add_endpoint(EditQuestion, "/questions/<string:competition_code>/question/<int:question_id>")
+add_endpoint(CopyQuestions, "/questions/<string:competition_code>/copy")
 add_endpoint(Answers, "/answers/<string:competition_code>", "/answers/<string:competition_code>/<int:league_id>")
 add_endpoint(Rules, "/rules")
 add_endpoint(Standings, "/standings/<string:competition_code>/<int:league_id>")

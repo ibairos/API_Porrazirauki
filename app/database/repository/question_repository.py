@@ -1,6 +1,6 @@
 import pymysql
 
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit, transaction
 from app.model import Question, Answer
 
 
@@ -71,8 +71,17 @@ class QuestionRepository(object):
             cursor.execute(sql, (uid, league_id, competition_code))
             return {int(answer["question_id"]): int(answer["answer"]) for answer in cursor.fetchall()}
 
-    def add_question(self, competition_code: str, question: Question) -> None:
+    def get_times_answered(self, competition_code: str) -> dict[int, int]:
+        """How many players have answered each question, in all the leagues. The ones nobody has answered aren't there."""
         with self.connection.cursor() as cursor:
+            sql = "SELECT question_id, COUNT(*) AS times FROM questions_poll " \
+                  "WHERE competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "GROUP BY question_id"
+            cursor.execute(sql, (competition_code,))
+            return {row["question_id"]: row["times"] for row in cursor.fetchall()}
+
+    def add_question(self, competition_code: str, question: Question) -> None:
+        with transaction(), self.connection.cursor() as cursor:
             sql = "INSERT INTO questions (competition_id, text, state) " \
                   "VALUES ((SELECT id FROM competitions WHERE code=%s), %s, 'NOT_ANSWERED')"
             cursor.execute(sql, (competition_code, question.text))
@@ -81,4 +90,46 @@ class QuestionRepository(object):
                 sql = "INSERT INTO answers (question_id, text) " \
                       "VALUES (%s, %s)"
                 cursor.execute(sql, (question_id, answer.text))
-            self.connection.commit()
+            db_commit(self.connection)
+
+    def edit_question(self, question: Question) -> None:
+        """Change the text and the answers of the question with the same id.
+
+        An answer with an id is the one it had, maybe with another text, and
+        whoever chose it still has it. The ones that are missing are deleted,
+        and whoever chose one of those has the question to answer again.
+        """
+        kept = {answer.answer_id for answer in question.answers}
+        with transaction(), self.connection.cursor() as cursor:
+            cursor.execute("UPDATE questions SET text=%s WHERE id=%s", (question.text, question.question_id))
+            for answer in self.get_answers_for_question(question.question_id):
+                if answer.answer_id not in kept:
+                    cursor.execute("DELETE FROM questions_poll WHERE question_id=%s AND answer=%s",
+                                   (question.question_id, answer.answer_id))
+                    cursor.execute("DELETE FROM answers WHERE id=%s", (answer.answer_id,))
+            for answer in question.answers:
+                if answer.answer_id is None:
+                    cursor.execute("INSERT INTO answers (question_id, text) VALUES (%s, %s)",
+                                   (question.question_id, answer.text))
+                else:
+                    cursor.execute("UPDATE answers SET text=%s WHERE id=%s AND question_id=%s",
+                                   (answer.text, answer.answer_id, question.question_id))
+            db_commit(self.connection)
+
+    def delete_question(self, question_id: int) -> None:
+        """Delete it with its answers and with what the players had answered."""
+        with transaction(), self.connection.cursor() as cursor:
+            cursor.execute("DELETE FROM questions_poll WHERE question_id=%s", (question_id,))
+            cursor.execute("DELETE FROM answers WHERE question_id=%s", (question_id,))
+            cursor.execute("DELETE FROM questions WHERE id=%s", (question_id,))
+            db_commit(self.connection)
+
+    def copy_questions(self, from_code: str, to_code: str) -> int:
+        """Add the questions of a competition to another one, except those it already has. Return how many."""
+        with transaction():
+            present = {question.text for question in self.get_questions_by_competition(to_code)}
+            missing = [question for question in self.get_questions_by_competition(from_code)
+                       if question.text not in present]
+            for question in missing:
+                self.add_question(to_code, question)
+        return len(missing)

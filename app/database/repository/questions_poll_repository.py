@@ -75,11 +75,14 @@ class QuestionsPollRepository(object):
             db_commit(self.connection)
 
     def select_answers(self, competition_code: str, selected_answers: list[UserAnswer]):
+        """Save the right answers. Without an id, the question is left without one."""
         with self.connection.cursor() as cursor:
             for selected_answer in selected_answers:
-                sql = "UPDATE questions SET answer_id=%s, state='ANSWERED' " \
+                sql = "UPDATE questions SET answer_id=%s, state=%s " \
                       "WHERE id=%s AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-                cursor.execute(sql, (selected_answer.answer_id, selected_answer.question_id, competition_code))
+                state = QuestionState.NOT_ANSWERED if selected_answer.answer_id is None else QuestionState.ANSWERED
+                cursor.execute(sql, (selected_answer.answer_id, state.value, selected_answer.question_id,
+                                     competition_code))
             db_commit(self.connection)
 
     @staticmethod

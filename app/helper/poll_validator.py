@@ -38,8 +38,11 @@ def validate_lineup(selected: list[Rider], captain_id: object, available: list[R
         raise InvalidLineupException("Lineup must have one of its riders as captain")
 
 
-def validate_answers(answers: list[UserAnswer], questions: list[Question]) -> None:
+def validate_answers(answers: list[UserAnswer], questions: list[Question], can_be_none: bool = False) -> None:
     """Raise unless every answer is a valid, single pick for its question.
+
+    ``can_be_none`` also takes no pick at all, for the right answers: the
+    admin may have marked one too early.
 
     Standings add up points per saved row, so a repeated question would score
     more than once, and a question from another competition would score here
@@ -52,6 +55,7 @@ def validate_answers(answers: list[UserAnswer], questions: list[Question]) -> No
         raise InvalidAnswersException("Answers contain questions that are not in this competition")
     if len(set(question_ids)) != len(question_ids):
         raise InvalidAnswersException("Answers contain the same question more than once")
-    if not all(isinstance(answer.answer_id, int) and answer.answer_id in options[answer.question_id]
+    if not all((can_be_none and answer.answer_id is None)
+               or (isinstance(answer.answer_id, int) and answer.answer_id in options[answer.question_id])
                for answer in answers):
         raise InvalidAnswersException("Answers contain an option that does not belong to its question")

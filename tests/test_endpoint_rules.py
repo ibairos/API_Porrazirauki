@@ -319,7 +319,7 @@ def test_the_palmares_can_be_of_one_kind_of_race(client, api, mocker, query, sta
 def test_a_question_can_only_be_added_to_a_race_with_questions(client, api, mocker, kind, features, status):
     db = mocker.patch.object(questions_module, "QuestionRepository", autospec=True).return_value
     api.set_state("NOT_STARTED", kind, features)
-    question = {"questionId": 0, "text": "Winner?", "state": "NOT_ANSWERED", "answers": [{"answerId": 0, "text": "A"}]}
+    question = {"text": "Winner?", "answers": [{"text": "A"}, {"text": "B"}]}
 
     assert client.put("/questions/tour", json={"question": question}, headers=HEADERS).status_code == status
 

@@ -297,6 +297,15 @@ procedure pattern.
   `hasQuestions`, in `GET /competitions`, is true once the admin has also
   added the first question. Until then no player is sent to answer them.
 
+- **Questions can be changed until the start**, even with answers from the
+  players: `/questions/<comp>/question/<id>`. An answer that is only reworded
+  keeps who chose it. Whoever chose one that is deleted has that question to
+  answer again. `POST /questions/<comp>/copy` adds the ones of another
+  competition. The admin sees how many times each question was answered, never
+  what was chosen: the admin plays too. After the start only the right answers
+  can be marked, with `POST /answers/<comp>`: as many as are known, and `null`
+  takes one back.
+
 - **Game rules are enforced here, not only in the web app.** Lineups and
   answers can only be saved before the start, and other players' picks
   can only be read after it. `app/helper/poll_validator.py` checks that a

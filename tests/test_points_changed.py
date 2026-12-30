@@ -12,7 +12,7 @@ from app.endpoints.answers import answers as answers_module
 from app.endpoints.penalties import penalties as penalties_module
 from app.endpoints.points import points as points_module
 from app.helper import point_updater
-from app.model import Competition
+from app.model import Answer, Competition, Question, QuestionState
 from tests.memory_db import memory_db
 
 HEADERS = {"x-auth-token": "token"}
@@ -82,7 +82,8 @@ def changed(mocker):
     mocker.patch.object(endpoint_utils, "CompetitionRepository", autospec=True).return_value.get_competition.return_value \
         = Competition("Tour", 2027, "STARTED", "tour", 21, "TDF", "")
     mocker.patch.object(points_module, "PointRepository", autospec=True)
-    mocker.patch.object(answers_module, "QuestionRepository", autospec=True)
+    mocker.patch.object(answers_module, "QuestionRepository", autospec=True).return_value \
+        .get_questions_by_competition.return_value = [Question(1, QuestionState.NOT_ANSWERED, "?", [Answer(10, "A")], None)]
     mocker.patch.object(answers_module, "QuestionsPollRepository", autospec=True)
     mocker.patch.object(penalties_module, "PenaltyRepository", autospec=True)
     mocker.patch.object(penalties_module, "AuthRepository", autospec=True)

@@ -51,6 +51,7 @@ class Answers(MethodView):
         return self.utils.success_response()
 
     def post(self, competition_code: str):
+        """The right answers of the questions that are sent, or None to leave one without. The rest stay as they are."""
         uid = self.utils.assert_logged_in(request.headers.get('x-auth-token'))
         self.utils.assert_admin(uid)
         self.utils.assert_competition_started(competition_code)
@@ -59,6 +60,8 @@ class Answers(MethodView):
         self.logger.info(f"Input: {request.json}")
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
+        validate_answers(user_answers, self.questions_db.get_questions_by_competition(competition_code),
+                         can_be_none=True)
         with transaction():
             self.db.select_answers(competition_code, user_answers)
             self.comp_db.points_changed(competition_code)

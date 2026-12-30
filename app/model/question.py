@@ -28,5 +28,5 @@ class Question(object):
     @staticmethod
     def from_external_model(external: dict) -> Question:
         return Question(external.get("questionId"), external.get("state"), external.get("text"),
-                        list(map(lambda a: Answer.from_external_model(a), external.get("answers"))),
+                        list(map(lambda a: Answer.from_external_model(a), external.get("answers") or [])),
                         external.get("answerId"))
