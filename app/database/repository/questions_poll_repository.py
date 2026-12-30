@@ -80,7 +80,7 @@ class QuestionsPollRepository(object):
                 sql = "UPDATE questions SET answer_id=%s, state='ANSWERED' " \
                       "WHERE id=%s AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
                 cursor.execute(sql, (selected_answer.answer_id, selected_answer.question_id, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
 
     @staticmethod
     def calculate_user_points(user_answers: list[UserAnswer], questions: list[Question],

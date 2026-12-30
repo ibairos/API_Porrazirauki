@@ -172,8 +172,8 @@ def test_update_writes_in_order_inside_one_unit(updater, competition, source, re
     write_calls = [c for c in writes.mock_calls if not c[0].split(".")[-1].startswith("get_")]
     assert [c[0] for c in write_calls] == [
         "comp.lock_competition", "points.delete_points", "points.add_points",
-        "comp.set_last_stage", "comp.set_mountain_stages", "points.update_points",
-        "riders.unset_ideal_riders", "riders.set_ideal_riders",
+        "comp.set_mountain_stages", "points.update_points",
+        "riders.unset_ideal_riders", "riders.set_ideal_riders", "comp.points_changed",
     ]
     # delete-before-add on the same stage is what makes a re-run replace
     # points instead of doubling them. This race has no most combative rider

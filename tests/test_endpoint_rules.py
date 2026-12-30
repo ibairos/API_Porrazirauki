@@ -46,6 +46,7 @@ def api(mocker):
         lineups = mocker.patch.object(lineups_module, "RidersPollRepository", autospec=True).return_value
         questions = mocker.patch.object(answers_module, "QuestionRepository", autospec=True).return_value
         answers = mocker.patch.object(answers_module, "QuestionsPollRepository", autospec=True).return_value
+        answered = mocker.patch.object(answers_module, "CompetitionRepository", autospec=True).return_value
 
         def set_state(self, state, kind=GRAND_TOUR, features=None):
             self.competitions.get_competition.return_value = Competition(

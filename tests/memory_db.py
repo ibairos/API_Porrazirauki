@@ -1,6 +1,7 @@
 """A real database in memory, for the repositories where what the queries do is what matters."""
 import sqlite3
 from contextlib import closing, contextmanager
+from datetime import datetime
 
 
 class Cursor(object):
@@ -15,7 +16,8 @@ class Cursor(object):
         self.cursor.close()
 
     def execute(self, sql, params=()):
-        self.cursor.execute(sql.replace("%s", "?"), params)
+        self.cursor.execute(sql.replace("%s", "?"),
+                            [str(param) if isinstance(param, datetime) else param for param in params])
 
     def executemany(self, sql, rows):
         self.cursor.executemany(sql.replace("%s", "?"), rows)

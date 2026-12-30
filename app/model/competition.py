@@ -16,7 +16,8 @@ class Competition(object):
     def __init__(self, name: str, year: int, state: str, code: str, number_of_stages: int, short_name: str,
                  logo_url: str, last_stage=-1, updating=False, starts_at: Optional[datetime] = None,
                  kind: str = GRAND_TOUR, mountain_stages: Optional[list[int]] = None,
-                 features: Optional[list[str]] = None, any_question: bool = False):
+                 features: Optional[list[str]] = None, any_question: bool = False,
+                 points_updated_at: Optional[datetime] = None):
         self.name = name
         self.year = year
         self.state = state
@@ -35,6 +36,8 @@ class Competition(object):
         self.features = features
         # Whether the admin has added at least one.
         self.any_question = any_question
+        # The last time that anything changed the standings. None: not since that is noted.
+        self.points_updated_at = points_updated_at
 
     def get_external_model(self) -> dict:
         return {
@@ -54,7 +57,8 @@ class Competition(object):
             "budget": self.rules.budget,
             "mountainStages": self.mountain_stages,
             "features": self.rules.features,
-            "hasQuestions": self.has_questions
+            "hasQuestions": self.has_questions,
+            "pointsUpdatedAt": self.points_updated_at.isoformat() if self.points_updated_at else None
         }
 
     @property
@@ -97,18 +101,18 @@ class Competition(object):
         run at the start time for lineups to close and to become visible.
         """
         state = db_object.get("state")
-        starts_at = db_object.get("starts_at")
-        if starts_at is not None:
-            starts_at = starts_at.replace(tzinfo=timezone.utc)
-            if state == "NOT_STARTED" and starts_at <= datetime.now(timezone.utc):
-                state = "STARTED"
+        starts_at, points_updated_at = (
+            time.replace(tzinfo=timezone.utc) if time else None
+            for time in (db_object.get("starts_at"), db_object.get("points_updated_at")))
+        if state == "NOT_STARTED" and starts_at is not None and starts_at <= datetime.now(timezone.utc):
+            state = "STARTED"
         mountain_stages, features = db_object.get("mountain_stages"), db_object.get("features")
         return Competition(db_object.get("name"), db_object.get("year"), state, db_object.get("code"),
                            db_object.get("number_of_stages"), db_object.get("short_name"), db_object.get("logo_url"),
                            db_object.get("last_stage"), db_object.get("updating"), starts_at, db_object["kind"],
                            None if mountain_stages is None else [int(s) for s in mountain_stages.split(",") if s],
                            None if features is None else [f for f in features.split(",") if f],
-                           bool(db_object.get("any_question")))
+                           bool(db_object.get("any_question")), points_updated_at)
 
     @staticmethod
     def from_external_model(external: dict) -> Competition:

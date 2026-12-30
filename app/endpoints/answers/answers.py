@@ -1,6 +1,8 @@
 import json
 from flask import request
 from flask.views import MethodView
+from app.database import transaction
+from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.question_repository import QuestionRepository
 from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.utils.logger import Logger
@@ -13,6 +15,7 @@ class Answers(MethodView):
     def __init__(self):
         self.db = QuestionsPollRepository()
         self.questions_db = QuestionRepository()
+        self.comp_db = CompetitionRepository()
         self.utils = EndpointUtils()
         self.logger = Logger(__name__)
 
@@ -56,6 +59,8 @@ class Answers(MethodView):
         self.logger.info(f"Input: {request.json}")
 
         user_answers = list(map(lambda c: UserAnswer.from_external_model(c), request.json['answers']))
-        self.db.select_answers(competition_code, user_answers)
+        with transaction():
+            self.db.select_answers(competition_code, user_answers)
+            self.comp_db.points_changed(competition_code)
 
         return self.utils.success_response()

@@ -84,11 +84,11 @@ class PointUpdater(object):
             for item in combative:
                 self.points_db.delete_points(competition.code, item.stage, combative=True)
             self.points_db.add_points([*points, *combative], competition.code)
-            self.comp_db.set_last_stage(competition.code, stage)
             if mountain_stages is not None:
                 self.comp_db.set_mountain_stages(competition.code, mountain_stages)
             self.points_db.update_points(competition.code)
             self.update_ideal_team(competition)
+            self.comp_db.points_changed(competition.code)
         return {
             "notInCompetition": list(dict.fromkeys(self.outsiders)),
             "combative": combative_riders,
@@ -100,6 +100,7 @@ class PointUpdater(object):
         with transaction():
             self.points_db.update_points(competition_code)
             self.update_ideal_team(competition)
+            self.comp_db.points_changed(competition_code)
 
     def set_combative_rider(self, competition_code: str, stage: int, rider_id: Optional[int]) -> None:
         """By hand, or nobody with None. Only in a stage that is already scored."""

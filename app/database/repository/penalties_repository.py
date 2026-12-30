@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit
 from app.database.repository.rider_repository import RiderRepository
 from app.model import Penalty
 
@@ -18,7 +18,7 @@ class PenaltyRepository(object):
             "%s" \
             ")"
             cursor.execute(sql, (uid, competition_code, league_id, points))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def get_penalties(self, competition_code: str, league_id: int) -> list[Penalty]:
         with self.connection.cursor() as cursor:
@@ -37,4 +37,4 @@ class PenaltyRepository(object):
             "AND competition_id IN (SELECT id FROM competitions WHERE code=%s)" \
             "AND league_id=%s"
             cursor.execute(sql, (uid, competition_code, league_id))
-            self.connection.commit()
+            db_commit(self.connection)

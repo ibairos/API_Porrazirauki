@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 import pymysql
@@ -8,7 +8,7 @@ from app.database.repository.exception import CompetitionExistsException, Compet
 from app.model import Competition
 
 COLUMNS = "name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url, starts_at, kind, " \
-          "mountain_stages, features"
+          "mountain_stages, features, points_updated_at"
 ANY_QUESTION = "EXISTS (SELECT 1 FROM questions WHERE questions.competition_id=competitions.id) AS any_question"
 
 
@@ -47,7 +47,7 @@ class CompetitionRepository(object):
             sql = "INSERT INTO competitions " \
                   "(" + COLUMNS + ") " \
                   "VALUES " \
-                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s, %s, %s, %s, %s)"
+                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s, %s, %s, %s, %s, NULL)"
             cursor.execute(sql, (new_competition.name, new_competition.year, new_competition.code,
                                  new_competition.number_of_stages, new_competition.short_name,
                                  new_competition.logo_url, self._utc(new_competition.starts_at),
@@ -56,7 +56,10 @@ class CompetitionRepository(object):
             self.connection.commit()
 
     def modify_competition(self, edited_competition: Competition) -> None:
-        """With no list of features it keeps the ones it has: a page open since before they existed sends none."""
+        """With no list of features it keeps the ones it has: a page open since before they existed sends none.
+
+        The last stage isn't the admin's to say: see ``points_changed``.
+        """
         with self.connection.cursor() as cursor:
             sql = "SELECT id " \
                   "FROM competitions " \
@@ -66,21 +69,21 @@ class CompetitionRepository(object):
             if result is None:
                 raise CompetitionDoesNotExistException
             sql = "UPDATE competitions " \
-                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, last_stage=%s, updating=%s, logo_url=%s, starts_at=%s, " \
+                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, updating=%s, logo_url=%s, starts_at=%s, " \
                   "kind=%s, mountain_stages=%s, features=COALESCE(%s, features) " \
                   "WHERE code=%s"
             cursor.execute(sql, (
                 edited_competition.name, edited_competition.year, edited_competition.state, edited_competition.code,
-                edited_competition.number_of_stages, edited_competition.short_name, edited_competition.last_stage,
-                edited_competition.updating, edited_competition.logo_url, self._utc(edited_competition.starts_at),
+                edited_competition.number_of_stages, edited_competition.short_name, edited_competition.updating,
+                edited_competition.logo_url, self._utc(edited_competition.starts_at),
                 edited_competition.kind, self._joined(edited_competition.mountain_stages),
                 self._joined(edited_competition.features), edited_competition.code))
             self.connection.commit()
 
     @staticmethod
-    def _utc(starts_at: Optional[datetime]) -> Optional[datetime]:
+    def _utc(time: Optional[datetime]) -> Optional[datetime]:
         """A DATETIME has no time zone, so the one it's in (UTC) isn't sent."""
-        return starts_at.replace(tzinfo=None) if starts_at else None
+        return time.replace(tzinfo=None) if time else None
 
     @staticmethod
     def _joined(items: Optional[list]) -> Optional[str]:
@@ -92,19 +95,22 @@ class CompetitionRepository(object):
                            (self._joined(stages), competition_code))
             db_commit(self.connection)
 
-    def set_last_stage(self, competition_code: str, stage: int):
+    def points_changed(self, competition_code: str) -> None:
+        """Note when it was, and the stage they get to: 0 with the final classifications, -1 with none.
+
+        It comes from the points and not from the stage just written: that
+        one may be an earlier one again, or have just lost its points.
+        """
         with self.connection.cursor() as cursor:
-            sql = "SELECT id " \
-                  "FROM competitions " \
-                  "WHERE code=%s"
-            cursor.execute(sql, (competition_code,))
-            result = cursor.fetchone()
-            if result is None:
-                raise CompetitionDoesNotExistException
             sql = "UPDATE competitions " \
-                  "SET last_stage=%s " \
+                  "SET points_updated_at=%s, last_stage=COALESCE((" \
+                  " SELECT CASE WHEN MIN(points.stage)=0 THEN 0 ELSE MAX(points.stage) END " \
+                  " FROM points " \
+                  " JOIN rider_inscriptions ON rider_inscriptions.id = points.rider_inscription_id " \
+                  " JOIN rider_memberships ON rider_memberships.id = rider_inscriptions.rider_membership_id " \
+                  " WHERE rider_memberships.competition_id = competitions.id), -1) " \
                   "WHERE code=%s"
-            cursor.execute(sql, (stage, competition_code))
+            cursor.execute(sql, (self._utc(datetime.now(timezone.utc)), competition_code))
             db_commit(self.connection)
 
     def lock_competition(self, competition_code: str) -> None:

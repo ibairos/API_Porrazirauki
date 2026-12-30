@@ -44,13 +44,14 @@ CREATE TABLE IF NOT EXISTS competitions (
   code VARCHAR(30),
   number_of_stages INT,
   short_name VARCHAR(50),
-  last_stage INT,
+  last_stage INT, -- the furthest with points: 0 with the final classifications, -1 with none
   updating BOOLEAN,
   logo_url VARCHAR(200),
   starts_at DATETIME NULL, -- UTC
   kind VARCHAR(20) NOT NULL DEFAULT 'GRAND_TOUR', -- a key of app/common/rules.py
   mountain_stages VARCHAR(100) NULL, -- "3,6,10". NULL: not known yet
-  features VARCHAR(200) NULL -- "QUESTIONS,CAPTAIN", from app/common/rules.py. NULL: the usual ones of its kind
+  features VARCHAR(200) NULL, -- "QUESTIONS,CAPTAIN", from app/common/rules.py. NULL: the usual ones of its kind
+  points_updated_at DATETIME NULL -- UTC
 );
 
 CREATE TABLE IF NOT EXISTS questions (
