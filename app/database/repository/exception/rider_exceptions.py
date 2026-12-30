@@ -9,3 +9,8 @@ class RiderNotFoundException(APIException):
 class RiderInscriptionNotFoundException(APIException):
     status_code = 400
     description = "Rider inscription not found"
+
+
+class InvalidRidersException(APIException):
+    status_code = 400
+    description = "Invalid list of riders"

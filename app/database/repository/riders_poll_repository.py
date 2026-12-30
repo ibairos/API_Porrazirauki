@@ -147,7 +147,21 @@ class RidersPollRepository(object):
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM riders_poll WHERE rider_inscription_id=%s"
             cursor.execute(sql, (rider_inscription_id,))
-            self.connection.commit()
+            db_commit(self.connection)
+
+    def count_lineups_by_rider(self, competition_code: str) -> dict[int, int]:
+        """How many lineups of any league each rider is in, by rider id. Riders in none are left out."""
+        with self.connection.cursor() as cursor:
+            sql = "SELECT rider_memberships.rider_id as rider_id, COUNT(*) as lineups " \
+                  "FROM riders_poll JOIN rider_inscriptions JOIN rider_memberships " \
+                  "ON (" \
+                  "  riders_poll.rider_inscription_id=rider_inscriptions.id " \
+                  "  AND rider_inscriptions.rider_membership_id=rider_memberships.id " \
+                  ") " \
+                  "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "GROUP BY rider_memberships.rider_id"
+            cursor.execute(sql, (competition_code,))
+            return {row["rider_id"]: row["lineups"] for row in cursor.fetchall()}
 
     @staticmethod
     def calculate_user_points(lineups: list[Rider]) -> int:

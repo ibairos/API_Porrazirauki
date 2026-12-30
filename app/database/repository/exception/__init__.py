@@ -7,4 +7,4 @@ from .league_exceptions import LeagueNotFoundException, UserAlreadyInLeagueExcep
 from .results_exceptions import IncompleteResultsException
 from .poll_exceptions import InvalidAnswersException, InvalidLineupException
 from .team_exceptions import TeamNotFoundException, RiderMembershipNotFoundException
-from .rider_exceptions import RiderNotFoundException, RiderInscriptionNotFoundException
+from .rider_exceptions import InvalidRidersException, RiderNotFoundException, RiderInscriptionNotFoundException

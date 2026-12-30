@@ -1,4 +1,4 @@
-from app.database import DBAdapter
+from app.database import DBAdapter, commit as db_commit
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import TeamNotFoundException, RiderMembershipNotFoundException
 from app.database.repository.team_name_repository import TeamNameRepository
@@ -95,7 +95,7 @@ class TeamRepository(object):
             sql = "INSERT INTO rider_memberships (rider_id, team_id, competition_id) " \
                   "VALUES (%s, %s, (SELECT id FROM competitions WHERE code=%s))"
             cursor.execute(sql, (rider_id, team_id, competition_code))
-            self.connection.commit()
+            db_commit(self.connection)
             return cursor.lastrowid
 
     def get_rider_membership_id(self, rider_id: int, competition_code: str) -> int:
@@ -125,4 +125,4 @@ class TeamRepository(object):
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM rider_memberships WHERE id=%s"
             cursor.execute(sql, (membership_id,))
-            self.connection.commit()
+            db_commit(self.connection)

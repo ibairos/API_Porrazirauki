@@ -58,10 +58,13 @@ class RiderNameRepository(object):
                                                                      rider_synonym["synonym"])
             return rider_names
 
-    def calculate_rider_synonyms(self, name: str) -> list[RiderSynonym]:
-        rider_synonyms: dict[str, RiderSynonym] = self.get_new_rider_names()
-        for key, rider_synonym in rider_synonyms.items():
+    def calculate_rider_synonyms(self, name: str, known_names: dict[str, RiderSynonym]) -> list[RiderSynonym]:
+        """The names of ``known_names`` most like ``name``, which are left as they were."""
+        rider_synonyms = list()
+        for key, known_name in known_names.items():
+            rider_synonym = RiderSynonym(known_name.preferred_name_id, known_name.synonym)
             # Called "distance", but it is a similarity: 1 is the same name.
             rider_synonym.distance = distance.get_jaro_winkler_similarity(name, key, scaling=0.01)
-        ordered_synonyms = sorted(rider_synonyms.values(), key=lambda s: s.distance, reverse=True)
+            rider_synonyms.append(rider_synonym)
+        ordered_synonyms = sorted(rider_synonyms, key=lambda s: s.distance, reverse=True)
         return ordered_synonyms[0:100]

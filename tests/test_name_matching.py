@@ -7,9 +7,11 @@ def test_suggests_the_closest_rider_first(mocker):
     mocker.patch.object(rider_name_repository, "DBAdapter")
     db = rider_name_repository.RiderNameRepository()
     names = ["Jonas VINGEGAARD", "Juan AYUSO PESQUERA", "Tadej POGAČAR"]
-    mocker.patch.object(db, "get_new_rider_names", return_value={n: RiderSynonym(i, n) for i, n in enumerate(names)})
+    known_names = {n: RiderSynonym(i, n) for i, n in enumerate(names)}
 
-    suggestions = db.calculate_rider_synonyms("Juan AYUSO")
+    suggestions = db.calculate_rider_synonyms("Juan AYUSO", known_names)
+    # The same names serve for the next rider.
+    db.calculate_rider_synonyms("Tadej POGACAR", known_names)
 
     assert suggestions[0].synonym == "Juan AYUSO PESQUERA"
     assert 1 > suggestions[0].distance > suggestions[1].distance

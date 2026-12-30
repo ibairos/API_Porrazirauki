@@ -5,6 +5,7 @@ from flask.views import MethodView
 
 from app.database.repository.rider_repository import RiderRepository
 from app.endpoints.endpoint_utils import EndpointUtils
+from app.endpoints.riders.rider_list import get_rider_list
 from app.model import Rider
 from app.utils.logger import Logger
 
@@ -35,7 +36,7 @@ class Riders(MethodView):
             return self.utils.bad_request()
         self.logger.info(f"Input: {request.json}")
 
-        riders = list(map(lambda c: Rider.from_external_model(c), request.json['riders']))
+        riders = get_rider_list(request.json)
         self.db.assert_rider_and_team_names_present(riders, competition_code)
         self.db.add_riders(competition_code, riders)
 

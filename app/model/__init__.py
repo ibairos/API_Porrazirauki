@@ -19,6 +19,7 @@ from .rider_synonym import RiderSynonym
 from .team_synonym import TeamSynonym
 from .rider_and_synonyms import RiderAndSynonyms
 from .team_and_synonyms import TeamAndSynonyms
+from .riders_preview import RidersPreview
 from .penalty import Penalty
 from .palmares_item import PalmaresItem, PalmaresResult
 from .notification_code import NotificationCode

@@ -11,7 +11,7 @@ from app.endpoints.penalties.penalties import Penalties
 from app.endpoints.points import Combative, Points
 from app.endpoints.questions import Questions
 from app.endpoints.rider_synonyms import RiderSynonyms
-from app.endpoints.riders import RiderEntities, Riders, RidersCountry
+from app.endpoints.riders import RiderEntities, Riders, RidersCountry, RidersPreview
 from app.endpoints.rules import Rules
 from app.endpoints.standings import Standings, StandingsByStage
 from app.endpoints.stats import Stats
@@ -30,6 +30,7 @@ add_endpoint(Leagues, "/leagues")
 add_endpoint(Memberships, "/memberships")
 add_endpoint(Riders, "/riders", "/riders/<string:competition_code>/<int:league_id>",
              "/riders/<string:competition_code>")
+add_endpoint(RidersPreview, "/riders/<string:competition_code>/preview")
 add_endpoint(RidersCountry, "/riders_country")
 # Not "/riders/all": the "/riders/<string:competition_code>" rule above would
 # match "all" as a competition code.

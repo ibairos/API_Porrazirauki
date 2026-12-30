@@ -1,4 +1,4 @@
-from app.database import DBAdapter, commit as db_commit
+from app.database import DBAdapter, commit as db_commit, transaction
 from app.database.repository.competition_repository import CompetitionRepository
 from app.database.repository.exception import RiderMembershipNotFoundException, RiderNotFoundException, \
     RiderInscriptionNotFoundException
@@ -6,7 +6,7 @@ from app.database.repository.rider_name_repository import RiderNameRepository
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository
 from app.model import Competition, Rider
-from app.model import RiderAndSynonyms
+from app.model import RiderAndSynonyms, RidersPreview
 
 
 class RiderRepository(object):
@@ -98,25 +98,51 @@ class RiderRepository(object):
             return {row["id"]: bool(row["captain"]) for row in cursor.fetchall()}
 
     def add_riders(self, competition_code: str, riders: list[Rider]) -> None:
-        new_rider_ids = set()
-        competition_year = self.competitions_db.get_competition(competition_code).year
+        """Make these the riders of the competition, all of them or none.
+
+        Those who were already in it keep their value and team. Those who aren't
+        on the list leave it, and the lineups they were in.
+        """
+        with transaction():
+            new_rider_ids = set()
+            competition_year = self.competitions_db.get_competition(competition_code).year
+            for rider in riders:
+                team_id = self.team_db.get_team_id_from_name_and_year(rider.team, competition_year)
+                try:
+                    rider_id = self.get_rider_id_from_name(rider.name)
+                except RiderNotFoundException:
+                    rider_id = self.create_rider(rider)
+                new_rider_ids.add(rider_id)
+                try:
+                    membership_id = self.team_db.get_rider_membership_id(rider_id, competition_code)
+                except RiderMembershipNotFoundException:
+                    membership_id = self.team_db.add_rider_membership(rider_id, team_id, competition_code)
+                try:
+                    self.get_rider_inscription_id(membership_id)
+                except RiderInscriptionNotFoundException:
+                    self.register_rider_for_competition(membership_id, rider.value)
+            old_riders = [rider for rider in self.get_riders_by_competition(competition_code)
+                          if rider.rider_id not in new_rider_ids]
+            self.deregister_riders(old_riders, competition_code)
+
+    def preview_riders(self, competition_code: str, riders: list[Rider]) -> RidersPreview:
+        """What ``add_riders`` would do with the list. Nothing is written."""
+        registered = {rider.rider_id: rider for rider in self.get_riders_by_competition(competition_code)}
+        listed: dict[int, Rider] = {}
+        unknown: dict[str, Rider] = {}
         for rider in riders:
-            team_id = self.team_db.get_team_id_from_name_and_year(rider.team, competition_year)
             try:
-                rider_id = self.get_rider_id_from_name(rider.name)
+                listed.setdefault(self.get_rider_id_from_name(rider.name), rider)
             except RiderNotFoundException:
-                rider_id = self.create_rider(rider)
-            new_rider_ids.add(rider_id)
-            try:
-                membership_id = self.team_db.get_rider_membership_id(rider_id, competition_code)
-            except RiderMembershipNotFoundException:
-                membership_id = self.team_db.add_rider_membership(rider_id, team_id, competition_code)
-            try:
-                self.get_rider_inscription_id(membership_id)
-            except RiderInscriptionNotFoundException:
-                self.register_rider_for_competition(membership_id, rider.value)
-        old_riders = list(filter(lambda x: x.rider_id not in new_rider_ids, self.get_riders_by_competition(competition_code)))
-        self.deregister_riders(old_riders, competition_code)
+                unknown[rider.name] = rider
+        lineups = self.polls_db.count_lineups_by_rider(competition_code)
+        return RidersPreview(
+            new=[rider for rider_id, rider in listed.items() if rider_id not in registered],
+            kept=[(rider, listed[rider_id]) for rider_id, rider in registered.items() if rider_id in listed],
+            removed=[(rider, lineups.get(rider_id, 0)) for rider_id, rider in registered.items()
+                     if rider_id not in listed],
+            unknown_riders=self.get_missing_synonyms(list(unknown.values())),
+            unknown_teams=self.team_db.get_missing_synonyms(sorted({rider.team for rider in riders}), competition_code))
 
     def get_rider_id_from_name(self, rider_name: str) -> int:
         with self.connection.cursor() as cursor:
@@ -155,7 +181,7 @@ class RiderRepository(object):
             sql = "INSERT INTO rider_inscriptions (rider_membership_id, value, points, ideal) " \
                   "VALUES (%s, %s, 0, FALSE)"
             cursor.execute(sql, (membership_id, rider_value))
-            self.connection.commit()
+            db_commit(self.connection)
     
     def get_rider_inscription_id(self, membership_id: int) -> int:
         with self.connection.cursor() as cursor:
@@ -184,7 +210,7 @@ class RiderRepository(object):
                 rider_name_id = cursor.lastrowid
             sql = "INSERT INTO riders (rider_name_id, country, img, link) VALUES (%s, %s, %s, %s)"
             cursor.execute(sql, (rider_name_id, rider.country, rider.img, rider.link))
-            self.connection.commit()
+            db_commit(self.connection)
             return cursor.lastrowid
 
     def create_rider_if_absent(self, rider: Rider) -> int:
@@ -195,11 +221,14 @@ class RiderRepository(object):
 
     def get_missing_synonyms(self, riders: list[Rider]) -> list[RiderAndSynonyms]:
         rider_synonyms = list()
+        known_names = None
         for rider in riders:
             try:
                 self.get_rider_id_from_name(rider.name)
             except RiderNotFoundException:
-                synonyms = self.rider_name_db.calculate_rider_synonyms(rider.name)
+                # Over 2,000 names: read once, however many riders are missing.
+                known_names = known_names or self.rider_name_db.get_new_rider_names()
+                synonyms = self.rider_name_db.calculate_rider_synonyms(rider.name, known_names)
                 rider_synonyms.append(RiderAndSynonyms(rider.name, synonyms))
         return rider_synonyms
 
@@ -228,7 +257,7 @@ class RiderRepository(object):
         with self.connection.cursor() as cursor:
             sql = "DELETE FROM rider_inscriptions WHERE id=%s"
             cursor.execute(sql, (rider_inscription_id,))
-            self.connection.commit()
+            db_commit(self.connection)
 
     def set_ideal_riders(self, riders: list[Rider], competition_code: str) -> None:
         """Mark the given riders as ideal in one shot.
