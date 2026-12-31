@@ -222,6 +222,7 @@ list).
 | `migrations/004_kinds_of_race.sql` | Adds the kind of race of a competition, its mountain stages and the points of the most combative rider. Idempotent too. Earlier competitions are grand tours. |
 | `migrations/005_features.sql` | Adds what each competition has: questions, captain, most combative rider… Idempotent too. Earlier competitions keep what they were played with. |
 | `migrations/006_points_updated_at.sql` | Adds when the points of a competition last changed. Idempotent too. Earlier competitions have none. |
+| `migrations/007_riders_cq_id.sql` | Adds the number of each rider in CQ Ranking. Idempotent too. The season command fills it in for the riders it finds. |
 
 ### Applying migrations
 
