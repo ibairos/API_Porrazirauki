@@ -14,7 +14,7 @@ GAME_TIME_ZONE = ZoneInfo("Europe/Madrid")
 
 class Competition(object):
     def __init__(self, name: str, year: int, state: str, code: str, number_of_stages: int, short_name: str,
-                 logo_url: str, last_stage=-1, updating=False, starts_at: Optional[datetime] = None,
+                 logo_url: str, last_stage=-1, starts_at: Optional[datetime] = None,
                  kind: str = GRAND_TOUR, mountain_stages: Optional[list[int]] = None,
                  features: Optional[list[str]] = None, any_question: bool = False,
                  points_updated_at: Optional[datetime] = None):
@@ -25,7 +25,6 @@ class Competition(object):
         self.number_of_stages = number_of_stages
         self.short_name = short_name
         self.last_stage = last_stage
-        self.updating = updating
         self.logo_url = logo_url
         # Without one, the admin starts the competition by hand.
         self.starts_at = starts_at
@@ -48,7 +47,6 @@ class Competition(object):
             "numberOfStages": self.number_of_stages,
             "shortName": self.short_name,
             "lastStage": self.last_stage,
-            "updating": self.updating,
             "logoUrl": self.logo_url,
             "startsAt": self.starts_at.astimezone(GAME_TIME_ZONE).isoformat() if self.starts_at else None,
             "secondsToStart": self.seconds_to_start,
@@ -109,7 +107,7 @@ class Competition(object):
         mountain_stages, features = db_object.get("mountain_stages"), db_object.get("features")
         return Competition(db_object.get("name"), db_object.get("year"), state, db_object.get("code"),
                            db_object.get("number_of_stages"), db_object.get("short_name"), db_object.get("logo_url"),
-                           db_object.get("last_stage"), db_object.get("updating"), starts_at, db_object["kind"],
+                           db_object.get("last_stage"), starts_at, db_object["kind"],
                            None if mountain_stages is None else [int(s) for s in mountain_stages.split(",") if s],
                            None if features is None else [f for f in features.split(",") if f],
                            bool(db_object.get("any_question")), points_updated_at)
@@ -133,7 +131,6 @@ class Competition(object):
             external.get("shortName"),
             external.get("logoUrl"),
             external.get("lastStage", -1),
-            external.get("updating", False),
             parse_start(external.get("startsAt")),
             kind,
             parse_stages(external.get("mountainStages")),

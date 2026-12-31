@@ -8,7 +8,7 @@ from app.database.repository.competition_repository import CompetitionRepository
 from app.model import Competition
 
 ROW = {"name": "Itzulia", "year": 2027, "state": "NOT_STARTED", "code": "itzulia_2027", "number_of_stages": 6,
-       "short_name": "ITZ", "logo_url": "", "last_stage": -1, "updating": False, "starts_at": None,
+       "short_name": "ITZ", "logo_url": "", "last_stage": -1, "starts_at": None,
        "kind": ONE_WEEK, "mountain_stages": None}
 SENT = {"code": "itzulia_2027", "year": 2027, "kind": ONE_WEEK, "numberOfStages": 6}
 

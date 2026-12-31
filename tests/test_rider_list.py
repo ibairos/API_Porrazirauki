@@ -13,7 +13,7 @@ PREVIEW_URL = "/riders/giro/preview"
 TABLES = """
 CREATE TABLE competitions (
   id INTEGER PRIMARY KEY, name TEXT, year INT, state TEXT, code TEXT, number_of_stages INT, short_name TEXT,
-  last_stage INT, updating BOOLEAN, logo_url TEXT, starts_at TEXT, kind TEXT, mountain_stages TEXT, features TEXT,
+  last_stage INT, logo_url TEXT, starts_at TEXT, kind TEXT, mountain_stages TEXT, features TEXT,
   points_updated_at TEXT);
 CREATE TABLE questions (id INTEGER PRIMARY KEY, competition_id INT);
 CREATE TABLE rider_names (id INTEGER PRIMARY KEY, name TEXT);

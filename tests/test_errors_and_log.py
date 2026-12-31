@@ -10,6 +10,8 @@ from gunicorn.glogging import Logger
 from werkzeug.test import EnvironBuilder
 
 from app import app
+from app.database.repository.exception import CompetitionExistsException, IncompleteResultsException, \
+    RiderNotFoundException
 from app.endpoints import endpoint_utils
 from app.endpoints.competitions import competitions as competitions_module
 
@@ -60,6 +62,19 @@ def test_a_bug_gets_json_without_telling_what_broke_and_is_logged(client, compet
     assert (response.status_code, response.mimetype) == (500, "application/json")
     assert response.get_json() == {"message": "Internal Server Error"}
     assert "table pz.secret is missing" in caplog.text
+
+
+@pytest.mark.parametrize("error, status, code", [
+    (IncompleteResultsException, 502, {"code": "INCOMPLETE_RESULTS"}),
+    (RiderNotFoundException, 428, {"code": "RIDER_NOT_FOUND"}),
+    (CompetitionExistsException, 409, {})])
+def test_an_error_that_the_web_app_explains_has_a_code(client, competitions, error, status, code):
+    competitions.get_competitions.side_effect = error("what happened")
+
+    response = client.get("/competitions", headers=HEADERS)
+
+    assert response.status_code == status
+    assert response.get_json(force=True) == {"description": "what happened", **code}
 
 
 def test_errors_can_be_read_from_the_website(client):

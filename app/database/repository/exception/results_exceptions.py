@@ -10,3 +10,4 @@ class IncompleteResultsException(APIException):
 
     status_code = 502
     description = "Incomplete results"
+    code = "INCOMPLETE_RESULTS"  # the web app tells the admin to try again later

@@ -7,7 +7,7 @@ from app.database import DBAdapter, commit as db_commit
 from app.database.repository.exception import CompetitionExistsException, CompetitionDoesNotExistException
 from app.model import Competition
 
-COLUMNS = "name, year, state, code, number_of_stages, short_name, last_stage, updating, logo_url, starts_at, kind, " \
+COLUMNS = "name, year, state, code, number_of_stages, short_name, last_stage, logo_url, starts_at, kind, " \
           "mountain_stages, features, points_updated_at"
 ANY_QUESTION = "EXISTS (SELECT 1 FROM questions WHERE questions.competition_id=competitions.id) AS any_question"
 
@@ -47,7 +47,7 @@ class CompetitionRepository(object):
             sql = "INSERT INTO competitions " \
                   "(" + COLUMNS + ") " \
                   "VALUES " \
-                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, FALSE, %s, %s, %s, %s, %s, NULL)"
+                  "(%s, %s, 'NOT_STARTED', %s, %s, %s, -1, %s, %s, %s, %s, %s, NULL)"
             cursor.execute(sql, (new_competition.name, new_competition.year, new_competition.code,
                                  new_competition.number_of_stages, new_competition.short_name,
                                  new_competition.logo_url, self._utc(new_competition.starts_at),
@@ -69,15 +69,15 @@ class CompetitionRepository(object):
             if result is None:
                 raise CompetitionDoesNotExistException
             sql = "UPDATE competitions " \
-                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, updating=%s, logo_url=%s, starts_at=%s, " \
+                  "SET name=%s, year=%s, state=%s, code=%s, number_of_stages=%s, short_name=%s, logo_url=%s, starts_at=%s, " \
                   "kind=%s, mountain_stages=%s, features=COALESCE(%s, features) " \
                   "WHERE code=%s"
             cursor.execute(sql, (
                 edited_competition.name, edited_competition.year, edited_competition.state, edited_competition.code,
-                edited_competition.number_of_stages, edited_competition.short_name, edited_competition.updating,
-                edited_competition.logo_url, self._utc(edited_competition.starts_at),
-                edited_competition.kind, self._joined(edited_competition.mountain_stages),
-                self._joined(edited_competition.features), edited_competition.code))
+                edited_competition.number_of_stages, edited_competition.short_name, edited_competition.logo_url,
+                self._utc(edited_competition.starts_at), edited_competition.kind,
+                self._joined(edited_competition.mountain_stages), self._joined(edited_competition.features),
+                edited_competition.code))
             self.connection.commit()
 
     @staticmethod

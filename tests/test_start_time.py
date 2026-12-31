@@ -18,7 +18,7 @@ def row(state="NOT_STARTED", starts_in=None):
     """A row of the competitions table: MySQL gives dates without a time zone."""
     starts_at = None if starts_in is None else (datetime.now(timezone.utc) + timedelta(seconds=starts_in)).replace(tzinfo=None)
     return {"name": "Giro", "year": 2027, "state": state, "code": "giro_2027", "number_of_stages": 21,
-            "short_name": "GIRO", "last_stage": -1, "updating": 0, "logo_url": "", "starts_at": starts_at,
+            "short_name": "GIRO", "last_stage": -1, "logo_url": "", "starts_at": starts_at,
             "kind": "GRAND_TOUR", "mountain_stages": None}
 
 

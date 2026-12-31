@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS competitions (
   number_of_stages INT,
   short_name VARCHAR(50),
   last_stage INT, -- the furthest with points: 0 with the final classifications, -1 with none
-  updating BOOLEAN,
   logo_url VARCHAR(200),
   starts_at DATETIME NULL, -- UTC
   kind VARCHAR(20) NOT NULL DEFAULT 'GRAND_TOUR', -- a key of app/common/rules.py
