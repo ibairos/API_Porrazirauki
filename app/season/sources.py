@@ -1,7 +1,8 @@
 """The teams and riders of a season, from three free sites that need no account.
 
-* The UCI says which men's teams are WorldTeams and ProTeams.
-* CQ Ranking has the riders of each one, with their country.
+* CQ Ranking has the teams, and the riders of each one with their country.
+* The UCI has the official name of the teams. It takes until the season starts
+  to publish them all, and CQ Ranking has them months before.
 * Wikidata has the accents of many names, which CQ Ranking leaves out, and
   photos that can be shown anywhere if their author is credited.
 """
@@ -17,7 +18,7 @@ from app.results.web import read
 from app.season.countries import COUNTRIES
 
 UCI_TEAMS = "https://www.uci.org/api/teams/ROA/{}"
-DIVISIONS = ("WTT", "PRT")  # WorldTeams and ProTeams; the rest are smaller, or women's
+DIVISIONS = ("WTT", "PRT", "PROT")  # WorldTeams and ProTeams, as each site calls them; the rest are smaller, or women's
 WIKIDATA = "https://query.wikidata.org/sparql"
 WIKIDATA_QUERY = """
 SELECT ?cq ?photo ?es ?mul ?en WHERE {
@@ -50,20 +51,22 @@ class RosterTeam:
     names: tuple[str, ...]  # the one of CQ Ranking, and the official one, all in capitals
     link: str
     riders: list[RosterRider]
+    before: tuple[str, ...] = ()  # what it was called last year in CQ Ranking
 
 
 def read_teams(year: int) -> list[RosterTeam]:
-    """A team that CQ Ranking doesn't have yet comes without riders."""
+    """A team that only the UCI has comes without riders."""
+    official, usual, top = _uci_teams(year), *_cq_teams(year)
+    if not top:
+        raise IncompleteResultsException("CQ Ranking has no teams for {} yet. Nothing was written.".format(year))
     teams = []
-    for official in _uci_teams(year):
-        link = "team.asp?year={}&teamcode={}".format(year, official["teamCode"])
+    for code in sorted({*official, *top}):
+        link = "team.asp?year={}&teamcode={}".format(year, code)
         page = cq_page(link)
-        title = re.fullmatch(r"CQ Ranking - (.+) - \d{4}", page.css_first("title").text(strip=True))
-        names = (" ".join(title[1].split()), official["teamName"]) if title else (official["teamName"],)
-        teams.append(RosterTeam(names, CQ_RANKING + link, _roster(page)))
+        before = page.css('a[href*="team.asp?year={}&"]'.format(year - 1))  # "2026 « Soudal - Quick Step"
+        teams.append(RosterTeam(tuple(names[code] for names in (usual, official) if code in names), CQ_RANKING + link,
+                                _roster(page), tuple(team.text(strip=True).split("«")[-1].strip() for team in before)))
         time.sleep(PAUSE)
-    if not teams:
-        raise IncompleteResultsException("The UCI has no teams for {} yet. Nothing was written.".format(year))
     return teams
 
 
@@ -81,13 +84,25 @@ def add_names_and_photos(riders: list[RosterRider]) -> None:
         time.sleep(PAUSE)
 
 
-def _uci_teams(year: int) -> list[dict]:
+def _cq_teams(year: int) -> tuple[dict[str, str], set[str]]:
+    """The name of every team by its code, and the codes of the two first divisions."""
+    names, top = {}, set()
+    for team in cq_page("searchTeams.asp", form={"listYears": year}).css('a[href*="team.asp?year={}&"]'.format(year)):
+        code = team.attributes["href"].split("teamcode=")[1]
+        names[code] = " ".join(team.text().split())
+        if any(cell.text(strip=True) in DIVISIONS for cell in team.parent.parent.css("td")):
+            top.add(code)
+    return names, top
+
+
+def _uci_teams(year: int) -> dict[str, str]:
+    """The official names, by code."""
     teams, page = [], 1
     while True:
         answer = read(UCI_TEAMS.format(year), params={"page": page}).json()
         teams += answer["items"]
         if not answer["items"] or len(teams) >= answer["totalItems"]:
-            return [team for team in teams if team["categoryName"] in DIVISIONS]
+            return {team["teamCode"]: team["teamName"] for team in teams if team["categoryName"] in DIVISIONS}
         page += 1
 
 

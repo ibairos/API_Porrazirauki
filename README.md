@@ -139,21 +139,34 @@ sudo supervisorctl restart gunicorn
 
 It takes a couple of minutes and needs no account:
 
-- **Teams**: the UCI's list of WorldTeams and ProTeams. A team that keeps its
-  name keeps last year's spelling and synonyms.
+- **Teams**: the WorldTeams and ProTeams of CQ Ranking, which has them months
+  before the season, and those of the UCI. A team that keeps its name keeps
+  last year's spelling and synonyms.
 - **Riders**: the rosters of CQ Ranking, with the country. Names get their
   accents from Wikidata when it has the rider.
 - **Photos**: Wikimedia Commons, also for the riders who had one of
   ProCyclingStats, which don't load in other sites any more. About half of
   the riders have one.
 
-What is already there stays as it is, so run it again whenever there is more:
-the UCI completes its list during the winter, and riders move in summer. What
-it can't decide, like two riders for one name or a likely nickname, is listed
-at the end and left alone. Add a synonym if it's the same rider, or create the
-rider if it isn't, and it won't ask again. Basque riders come as Spanish or
-French: mark the new ones in the admin's Basqueness page, where the newest of
-each country come first, before any race has them.
+Run it again whenever there may be something new: teams complete their rosters
+during the winter, and riders move in summer. It only writes what changed
+since the last time, and says so when there is nothing.
+
+- **Riders** are known by their number in CQ Ranking, in `riders.cq_id`. Their
+  name only counts the first time, for whoever has no number yet, so a name
+  that CQ Ranking writes in another way doesn't bring anybody in twice. The
+  names in the game are never changed. A new nationality is, except for the
+  Basque riders.
+- **Teams** are known by their code in CQ Ranking, in `teams.link`. If the
+  name changes, the game takes the new one and keeps the old one as a synonym.
+- **Nothing is deleted**: a team that isn't in the lists any more is only
+  shown. Which team a rider is in isn't written either, as each race says it.
+
+What it can't decide, like two riders for one name or a likely nickname, is
+listed at the end and left alone. Add a synonym if it's the same rider, or
+create the rider if it isn't, and it won't ask again. Basque riders come as
+Spanish or French: mark the new ones in the admin's Basqueness page, where the
+newest of each country come first, before any race has them.
 
 ### Running tests
 

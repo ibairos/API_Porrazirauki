@@ -8,13 +8,14 @@ USER_AGENT = "PorraZirauki (+https://github.com/ibairos/API_Porrazirauki)"
 TIMEOUT = (10, 30)  # seconds to connect, and between two pieces of the answer
 
 
-def read(url: str, params: dict = None) -> requests.Response:
-    """One public page. A site that is down is not our error: 502, not 500."""
+def read(url: str, params: dict = None, form: dict = None) -> requests.Response:
+    """One public page, or what its ``form`` answers. A site that is down is not our error: 502, not 500."""
     with requests.Session() as session:
         session.mount("https://", HTTPAdapter(max_retries=Retry(
             total=2, backoff_factor=1, status_forcelist=(500, 502, 503, 504))))
         try:
-            response = session.get(url, params=params, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
+            response = session.request("POST" if form else "GET", url, params=params, data=form,
+                                       headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
             response.raise_for_status()
             return response
         except requests.RequestException as error:

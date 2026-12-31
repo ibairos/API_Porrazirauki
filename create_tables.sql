@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS riders (
   link VARCHAR(100),
   img VARCHAR(300),
   country VARCHAR(50),
+  cq_id INT UNIQUE, -- the number in CQ Ranking. NULL: the season tool hasn't found the rider yet
   FOREIGN KEY (rider_name_id) REFERENCES rider_names (id)
 );
 

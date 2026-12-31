@@ -29,7 +29,7 @@ def site(monkeypatch):
     """The whole internet: address (and page, in Wikipedia) -> content."""
     pages = {}
 
-    def read(url, params=None):
+    def read(url, params=None, form=None):
         content = pages.get((params or {}).get("page", url))
         if content is None:
             raise IncompleteResultsException("Could not read " + url)
@@ -582,11 +582,19 @@ def test_each_race_has_its_official_source_and_the_alternate_is_independent():
         results_source(race("paris_nice_2026", "Paris-Nice"), alternate=False)
 
 
+@pytest.mark.parametrize("asked, sent", [
+    ({"params": {"page": 2}}, ("GET", {"page": 2}, None)), ({"form": {"year": 2027}}, ("POST", None, {"year": 2027}))])
+def test_a_page_or_what_its_form_answers(mocker, asked, sent):
+    request = mocker.patch.object(requests.Session, "request")
+    assert web.read("https://site/x", **asked) is request.return_value
+    assert (request.call_args.args[0], request.call_args.kwargs["params"], request.call_args.kwargs["data"]) == sent
+
+
 def test_a_site_that_is_down_is_not_our_error(monkeypatch):
     def down(*args, **kwargs):
         raise requests.ConnectionError("no route")
 
-    monkeypatch.setattr(requests.Session, "get", down)
+    monkeypatch.setattr(requests.Session, "request", down)
     with pytest.raises(IncompleteResultsException, match="Could not read https://site/x: ConnectionError") as error:
         web.read("https://site/x")
     assert error.value.status_code == 502
