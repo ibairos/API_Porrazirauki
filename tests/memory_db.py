@@ -18,7 +18,8 @@ class Cursor(object):
         self.cursor.close()
 
     def execute(self, sql, params=()):
-        self.cursor.execute(sql.replace("%s", "?"),
+        # SQLite has nobody else to lock a row for.
+        self.cursor.execute(sql.replace("%s", "?").replace("FOR UPDATE", "/* FOR UPDATE */"),
                             [str(param) if isinstance(param, datetime) else param for param in params])
 
     @property

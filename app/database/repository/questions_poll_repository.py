@@ -36,14 +36,18 @@ class QuestionsPollRepository(object):
                 answers[row["user_membership_id"]].append(UserAnswer.from_db_object(row))
         return answers
 
-    def fetch_user_answers(self, user_membership_id: int, competition_code: str) -> list[UserAnswer]:
+    def has_questions_to_answer(self, user_membership_id: int, competition_code: str) -> bool:
+        """Whether they lack any answer: a question can be new, or have lost the answer they chose."""
         with self.connection.cursor() as cursor:
-            sql = "SELECT question_id, answer as answer_id FROM questions_poll " \
+            sql = "SELECT id FROM questions " \
                   "WHERE " \
-                  "  user_membership_id=%s " \
-                  "  AND competition_id IN (SELECT id FROM competitions WHERE code=%s)"
-            cursor.execute(sql, (user_membership_id, competition_code))
-            return list(map(lambda ua: UserAnswer.from_db_object(ua), cursor.fetchall()))
+                  "  competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
+                  "  AND NOT EXISTS (" \
+                  "    SELECT 1 FROM questions_poll WHERE question_id=questions.id AND user_membership_id=%s" \
+                  "  ) " \
+                  "LIMIT 1"
+            cursor.execute(sql, (competition_code, user_membership_id))
+            return cursor.fetchone() is not None
 
     def save_user_answers(self, uid: str, league_id: int, competition_code: str, user_answers: list[UserAnswer]):
         """Replace the user's answers; if anything fails, the previous ones stay."""

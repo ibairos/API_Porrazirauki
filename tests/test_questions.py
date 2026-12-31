@@ -3,6 +3,7 @@ import pytest
 
 from app import app
 from app.database.repository.question_repository import QuestionRepository
+from app.database.repository.questions_poll_repository import QuestionsPollRepository
 from app.endpoints import endpoint_utils
 from tests.memory_db import Connection, request_db
 
@@ -96,6 +97,28 @@ def test_the_admin_sees_how_many_times_each_question_was_answered_but_not_what(c
 def test_a_question_nobody_has_answered(client, database):
     database.execute("DELETE FROM questions_poll WHERE question_id=2")
     assert [q["timesAnswered"] for q in client.get("/questions/giro", headers=HEADERS).get_json()] == [2, 0]
+
+
+# ---- who has something to answer --------------------------------------------
+
+def have_to_answer(code="giro"):
+    with app.app_context():
+        return [player for player in (7, 8, 9) if QuestionsPollRepository().has_questions_to_answer(player, code)]
+
+
+def test_whoever_lacks_any_answer_has_something_to_answer(client, database):
+    # The second one has one of the two, and the third one none.
+    assert have_to_answer() == [8, 9]
+    assert have_to_answer("tour") == [8, 9]
+    assert have_to_answer("sanremo") == []  # it has no questions
+
+
+@pytest.mark.parametrize("url, body", [
+    ("/questions/giro", question("Youngest?", "Seixas", "Del Toro")),
+    ("/questions/giro/question/1", question("Winner?", (11, "Landa"), (12, "Roglic")))])  # not the one they chose
+def test_a_change_can_leave_something_to_answer_to_whoever_was_done(client, database, url, body):
+    assert client.put(url, json=body, headers=HEADERS).status_code == 200
+    assert have_to_answer() == [7, 8, 9]
 
 
 # ---- adding and editing -----------------------------------------------------

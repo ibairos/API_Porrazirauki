@@ -5,7 +5,7 @@ from app import app
 from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository
 from app.endpoints import endpoint_utils
-from tests.memory_db import request_db
+from tests.memory_db import Connection, request_db
 
 HEADERS = {"x-auth-token": "token"}
 URL = "/riders/giro"
@@ -103,6 +103,17 @@ def test_a_failure_halfway_leaves_the_race_as_it_was(client, database, mocker, r
 
     assert response.status_code == 500
     assert everything(database) == before
+
+
+def test_two_lists_of_the_same_race_take_turns(client, database, mocker):
+    asked = []
+    mocker.patch.object(Connection, "begin", lambda _: asked.append("begin"))
+    database.set_trace_callback(asked.append)
+
+    assert client.put(URL, json={"riders": [rider("Isaac DEL TORO")]}, headers=HEADERS).status_code == 200
+
+    # Before reading who is in it: the second one has to see what the first one did.
+    assert "FOR UPDATE" in asked[asked.index("begin") + 1]
 
 
 @pytest.mark.parametrize("url, call", [(URL, "put"), (PREVIEW_URL, "post")])

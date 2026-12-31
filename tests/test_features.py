@@ -111,17 +111,21 @@ def rider(rider_id, captain=False):
     return Rider(rider_id, "Rider", "Team", 5, 10, rider_id, "", "", "", captain=captain)
 
 
+def team(size=12, captain=None):
+    return [rider(rider_id, captain=rider_id == captain) for rider_id in range(size)]
+
+
 @pytest.fixture
 def notifications(mocker):
-    """told(race): what a player with that lineup and no answers is told."""
+    """told(race): what a player with that lineup and questions to answer is told."""
     for name in ("CompetitionRepository", "LeagueRepository", "RidersPollRepository", "QuestionsPollRepository"):
         mocker.patch.object(notification_repository, name, autospec=True)
     repository = NotificationRepository()
 
-    def told(competition, lineup=(rider(1, captain=True), rider(2))):
+    def told(competition, lineup=tuple(team(captain=1))):
         repository.competition_db.get_competitions.return_value = [competition]
         repository.riders_poll_db.fetch_user_lineups.return_value = list(lineup)
-        repository.questions_poll_db.fetch_user_answers.return_value = []
+        repository.questions_poll_db.has_questions_to_answer.return_value = True
         return [notification.code.name for notification in repository.get_notifications("me", 7)]
     return told
 
@@ -133,9 +137,19 @@ def test_nobody_is_told_to_answer_questions_that_do_not_exist(notifications):
 
 
 def test_a_lineup_without_captain_is_not_done_if_the_race_has_one(notifications):
-    assert notifications(race(), lineup=[rider(1), rider(2)]) == ["LINEUP_NOT_DONE"]
-    assert notifications(race(features=[]), lineup=[rider(1), rider(2)]) == []
-    assert notifications(race(features=[]), lineup=[]) == ["LINEUP_NOT_DONE"]
+    assert notifications(race(), lineup=team()) == ["LINEUP_NOT_DONE"]
+    assert notifications(race(features=[]), lineup=team()) == []
+
+
+@pytest.mark.parametrize("kind, size, told", [
+    (GRAND_TOUR, 0, ["LINEUP_NOT_DONE"]),
+    (GRAND_TOUR, 11, ["LINEUP_NOT_DONE"]),  # one of them has left the race
+    (GRAND_TOUR, 12, []),
+    (ONE_DAY, 7, ["LINEUP_NOT_DONE"]),
+    (ONE_DAY, 8, []),
+    (ONE_DAY, 12, ["LINEUP_NOT_DONE"])])    # it was of another kind
+def test_a_lineup_that_is_not_full_is_not_done(notifications, kind, size, told):
+    assert notifications(race(kind), lineup=team(size, captain=0)) == told
 
 
 @pytest.mark.parametrize("features, captains, points", [([CAPTAIN], [True, False], 40), ([], [False, False], 20)])

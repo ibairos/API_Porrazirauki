@@ -24,8 +24,10 @@ class NotificationRepository(object):
         notifications = list()
         for competition in list(filter(lambda c: c.state == "NOT_STARTED", competitions)):
             lineup = self.riders_poll_db.fetch_user_lineups(user_membership_id, competition.code)
-            # Without a captain it was saved before the admin added one to the race.
-            if not lineup or (competition.rules.captain and not any(rider.captain for rider in lineup)):
+            # Only full ones are saved, but they lose the riders who leave the race. And without a captain,
+            # it was saved before the admin added one to it.
+            if len(lineup) != competition.rules.team_size \
+                    or (competition.rules.captain and not any(rider.captain for rider in lineup)):
                 notifications.append(Notification(NotificationCode.LINEUP_NOT_DONE, competition))
         return notifications
 
@@ -33,6 +35,6 @@ class NotificationRepository(object):
         Notification]:
         notifications = list()
         for competition in list(filter(lambda c: c.state == "NOT_STARTED" and c.has_questions, competitions)):
-            if not self.questions_poll_db.fetch_user_answers(user_membership_id, competition.code):
+            if self.questions_poll_db.has_questions_to_answer(user_membership_id, competition.code):
                 notifications.append(Notification(NotificationCode.QUESTIONS_NOT_ANSWERED, competition))
         return notifications

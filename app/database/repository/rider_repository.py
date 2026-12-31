@@ -104,6 +104,8 @@ class RiderRepository(object):
         on the list leave it, and the lineups they were in.
         """
         with transaction():
+            # Two at the same time would both find a rider missing and add them twice, and nobody could pick them.
+            self.competitions_db.lock_competition(competition_code)
             new_rider_ids = set()
             competition_year = self.competitions_db.get_competition(competition_code).year
             for rider in riders:

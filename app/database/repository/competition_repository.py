@@ -114,11 +114,12 @@ class CompetitionRepository(object):
             db_commit(self.connection)
 
     def lock_competition(self, competition_code: str) -> None:
-        """Take a row lock on the competition, serializing its points writes.
+        """Take a row lock on the competition, serializing the writes of its points and of its riders.
 
         The lock is held until the enclosing ``transaction()`` commits or rolls
         back. Without it two overlapping PUT /points calls can both clear and
-        then re-insert the same stage, leaving the points doubled.
+        then re-insert the same stage, leaving the points doubled. Take it before
+        reading anything: what is read first is what the transaction goes on seeing.
         """
         with self.connection.cursor() as cursor:
             sql = "SELECT id " \
