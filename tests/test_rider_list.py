@@ -83,12 +83,15 @@ def names(riders):
 
 def test_the_most_expensive_come_first_and_the_ones_that_cost_the_same_by_name(client, database):
     # They cost the same as Landa, and are saved after him in no order.
-    database.executescript("INSERT INTO rider_memberships VALUES (44, 4, 31, 1), (45, 2, 31, 1);"
-                           "INSERT INTO rider_inscriptions VALUES (54, 44, 12.5, 0, 0), (55, 45, 12.5, 0, 0);")
+    database.executescript(
+        "INSERT INTO rider_names VALUES (15, 'Élie GESBERT'); INSERT INTO riders (id, rider_name_id) VALUES (5, 15);"
+        "INSERT INTO rider_memberships VALUES (44, 4, 31, 1), (45, 2, 31, 1), (46, 5, 31, 1);"
+        "INSERT INTO rider_inscriptions VALUES (54, 44, 12.5, 0, 0), (55, 45, 12.5, 0, 0), (56, 46, 12.5, 0, 0);")
 
     response = client.get("/stats/giro", headers=HEADERS)
 
-    assert names(response.get_json()) == ["Juan AYUSO PESQUERA", "Isaac DEL TORO", "Mikel LANDA MEANA", "Tadej POGAČAR"]
+    assert names(response.get_json()) == [
+        "Juan AYUSO PESQUERA", "Élie GESBERT", "Isaac DEL TORO", "Mikel LANDA MEANA", "Tadej POGAČAR"]
 
 
 # ---- PUT /riders/<code> ----------------------------------------------------

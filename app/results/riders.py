@@ -1,22 +1,16 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 
 from app.database.repository.exception import RiderNotFoundException
 from app.model import Rider
-
-# Letters that aren't a plain letter plus an accent.
-SPECIAL_LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ð": "d", "ı": "i",
-                                 "ß": "ss", "æ": "ae", "œ": "oe", "þ": "th"})
+from app.utils.plain import plain
 
 
 def words(name: str) -> frozenset[str]:
     """The words of a name without order, case, accents or punctuation."""
-    plain = unicodedata.normalize("NFKD", name.lower().translate(SPECIAL_LETTERS))
-    plain = "".join(letter for letter in plain if not unicodedata.combining(letter))
-    plain = plain.replace("aa", "a")  # CQ Ranking writes å that way
-    return frozenset(re.sub(r"[^a-z0-9]+", " ", plain).split())
+    letters = plain(name).replace("aa", "a")  # CQ Ranking writes å that way
+    return frozenset(re.sub(r"[^a-z0-9]+", " ", letters).split())
 
 
 def alike(one: frozenset[str], other: frozenset[str]) -> bool:

@@ -7,6 +7,7 @@ from app.database.repository.riders_poll_repository import RidersPollRepository
 from app.database.repository.team_repository import TeamRepository
 from app.model import Competition, Rider
 from app.model import RiderAndSynonyms, RidersPreview
+from app.utils.plain import plain
 
 
 class RiderRepository(object):
@@ -42,10 +43,11 @@ class RiderRepository(object):
                   "  AND rider_memberships.team_id=teams.id " \
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
                   ") " \
-                  "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
-                  "ORDER BY rider_inscriptions.value DESC, rider_names.name"
+                  "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s)"
             cursor.execute(sql, (competition_code,))
-            return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
+            riders = map(lambda r: Rider.from_db_object(r), cursor.fetchall())
+            # Not in the query: for the database, É comes after Z.
+            return sorted(riders, key=lambda rider: (-rider.value, plain(rider.name)))
 
     def get_all_riders(self) -> list[Rider]:
         with self.connection.cursor() as cursor:
