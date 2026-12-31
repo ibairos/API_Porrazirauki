@@ -27,6 +27,7 @@ class RiderRepository(object):
         return all_riders
 
     def get_riders_by_competition(self, competition_code: str) -> list[Rider]:
+        """The most expensive first and, as many cost the same, by name: otherwise those change places every time."""
         with self.connection.cursor() as cursor:
             sql = "SELECT riders.id as rider_id, riders.rider_name_id as rider_name_id, " \
                   "rider_names.name as name, team_names.name as team, " \
@@ -42,7 +43,7 @@ class RiderRepository(object):
                   "  AND rider_inscriptions.rider_membership_id=rider_memberships.id" \
                   ") " \
                   "WHERE rider_memberships.competition_id IN (SELECT id FROM competitions WHERE code=%s) " \
-                  "ORDER BY rider_inscriptions.value DESC"
+                  "ORDER BY rider_inscriptions.value DESC, rider_names.name"
             cursor.execute(sql, (competition_code,))
             return list(map(lambda r: Rider.from_db_object(r), cursor.fetchall()))
 

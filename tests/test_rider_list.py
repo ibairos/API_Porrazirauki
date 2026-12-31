@@ -1,4 +1,4 @@
-"""The list of riders of a race: what it would change, and that it changes all of it or nothing."""
+"""The list of riders of a race: its order, what a new one would change, and that it changes all of it or nothing."""
 import pytest
 
 from app import app
@@ -77,6 +77,18 @@ def everything(database):
 
 def names(riders):
     return [rider["name"] for rider in riders]
+
+
+# ---- The order, for the stats and the lineup ---------------------------------
+
+def test_the_most_expensive_come_first_and_the_ones_that_cost_the_same_by_name(client, database):
+    # They cost the same as Landa, and are saved after him in no order.
+    database.executescript("INSERT INTO rider_memberships VALUES (44, 4, 31, 1), (45, 2, 31, 1);"
+                           "INSERT INTO rider_inscriptions VALUES (54, 44, 12.5, 0, 0), (55, 45, 12.5, 0, 0);")
+
+    response = client.get("/stats/giro", headers=HEADERS)
+
+    assert names(response.get_json()) == ["Juan AYUSO PESQUERA", "Isaac DEL TORO", "Mikel LANDA MEANA", "Tadej POGAČAR"]
 
 
 # ---- PUT /riders/<code> ----------------------------------------------------
